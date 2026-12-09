@@ -7,7 +7,7 @@
 - **免费在线网页版 (中文)**: https://echoline.ming27.com/web-player
 - **Free Web Player (EN)**: https://echoline.ming27.com/en/web-player
 - **官方网站**: https://echoline.ming27.com/
-- **iOS App Store**: https://apps.apple.com/app/id6829430618
+- **iOS App Store**: https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618
 - **Google Play**: https://play.google.com/store/apps/details?id=com.ming27.echoline
 
 ---
@@ -31,7 +31,7 @@
 
 如果手头只有纯音频、没有现成字幕，EchoLine 原生客户端内置 **本地离线 Whisper AI 语音转字幕**，不联网即可直接生成高精度 `.lrc` / `.srt` 字幕，无按分钟计费压力。
 
-- [App Store 下载（iOS / iPadOS）](https://apps.apple.com/app/id6829430618)
+- [App Store 下载（iOS / iPadOS）](https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618)
 - [Google Play 下载（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 ---
