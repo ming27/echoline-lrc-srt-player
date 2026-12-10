@@ -424,6 +424,29 @@ export function AiTranscribeModal({
                 </select>
               </label>
             </div>
+
+            <div className="aiAppPromoNote">
+              {isZh
+                ? "浏览器端内置轻量 Tiny / Base 模型，适合短音频体验；如需更高识别精度（Whisper Large v3 Turbo）或超长音频（最长 4 小时）离线转写，推荐使用 EchoLine 客户端（iOS / macOS / Android），或切换右侧「兼容 AI 接口」。"
+                : "Browser mode runs lightweight Tiny / Base models for quick clips. For higher accuracy (Whisper Large v3 Turbo) or long audio (up to 4h) offline, try the EchoLine native app (iOS / macOS / Android) or connect a Compatible AI API."}
+              <div className="aiAppPromoLinks">
+                <a
+                  href="https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  App Store (iOS / Mac)
+                </a>
+                <span>·</span>
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.ming27.echoline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Google Play (Android)
+                </a>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="aiSectionBody">

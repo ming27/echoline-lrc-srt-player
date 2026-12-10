@@ -1977,108 +1977,6 @@ export function AppStyleWebPlayer({
               </div>
             </div>
           )}
-
-          {/* === Import Modal Sheet (Scoped INSIDE the player frame) === */}
-          {showImportSheet && (
-            <div className="appFrameOverlay appFrameOverlayBottom" onClick={() => setShowImportSheet(false)}>
-              <div className="appBottomSheet" onClick={(e) => e.stopPropagation()}>
-                <div className="appSheetHandle" />
-                <button
-                  type="button"
-                  className="appSheetItem"
-                  onClick={() => {
-                    setShowImportSheet(false);
-                    fileInputRef.current?.click();
-                  }}
-                >
-                  <FileAudio size={21} />
-                  <div>
-                    <strong>{isZh ? "添加音频 / 字幕文件" : "Add Audio / Subtitle Files"}</strong>
-                    <span>
-                      {isZh
-                        ? "支持 MP3、WAV、M4A、OGG 与 .lrc / .srt 字幕文件"
-                        : "Supports MP3, WAV, M4A, OGG and .lrc / .srt files"}
-                    </span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className="appSheetItem"
-                  onClick={() => {
-                    setShowImportSheet(false);
-                    folderInputRef.current?.click();
-                  }}
-                >
-                  <FolderOpen size={21} />
-                  <div>
-                    <strong>{isZh ? "添加文件夹" : "Add Folder"}</strong>
-                    <span>
-                      {isZh
-                        ? "自动扫描文件夹内音频并匹配同名 .lrc / .srt 字幕"
-                        : "Automatically pairs audio files with matching .lrc / .srt subtitles"}
-                    </span>
-                  </div>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* === Download Modal Sheet (Scoped INSIDE the player frame) === */}
-          {showDownloadSheet && (
-            <div className="appFrameOverlay appFrameOverlayBottom" onClick={() => setShowDownloadSheet(false)}>
-              <div className="appBottomSheet" onClick={(e) => e.stopPropagation()}>
-                <div className="appSheetHandle" />
-                <div className="appSheetHeader">
-                  <strong>{isZh ? "选择下载字幕格式" : "Choose Download Format"}</strong>
-                </div>
-                <button
-                  type="button"
-                  className="appSheetItem"
-                  onClick={() => downloadExport("lrc")}
-                >
-                  <Download size={20} />
-                  <div>
-                    <strong>{isZh ? "下载 LRC 字幕 (.lrc)" : "Download LRC (.lrc)"}</strong>
-                    <span>
-                      {isZh
-                        ? "标准歌词时间轴格式 [mm:ss.xxx]"
-                        : "Standard synced lyrics format [mm:ss.xxx]"}
-                    </span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className="appSheetItem"
-                  onClick={() => downloadExport("srt")}
-                >
-                  <Download size={20} />
-                  <div>
-                    <strong>{isZh ? "下载 SRT 字幕 (.srt)" : "Download SRT (.srt)"}</strong>
-                    <span>
-                      {isZh
-                        ? "标准影视起止时间字幕格式 HH:MM:SS,mmm"
-                        : "SubRip subtitle format with start & end timestamps"}
-                    </span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className="appSheetItem"
-                  onClick={() => downloadExport("txt")}
-                >
-                  <FileText size={20} />
-                  <div>
-                    <strong>{isZh ? "下载纯文本 (.txt)" : "Download Plain Text (.txt)"}</strong>
-                    <span>
-                      {isZh
-                        ? "去除全部时间轴，仅保留纯字幕文字"
-                        : "Clean subtitle text without timestamps"}
-                    </span>
-                  </div>
-                </button>
-              </div>
-            </div>
-          )}
         </div>
         </div>
       </header>
@@ -2207,6 +2105,147 @@ export function AppStyleWebPlayer({
 
       {/* === Minimal Page Footer (Copyright Only) === */}
       <footer className="webMinimalFooter">© 2026 EchoLine 声线 保留所有权利</footer>
+
+      {/* === Centered Import Dialog (Matching AI & Confirm Dialogs) === */}
+      {showImportSheet && (
+        <div className="appModalBackdrop" onClick={() => setShowImportSheet(false)}>
+          <div className="appDialog appActionDialog" onClick={(e) => e.stopPropagation()}>
+            <div className="aiModalHeader">
+              <h3>{isZh ? "添加音频" : "Add Audio"}</h3>
+              <button
+                type="button"
+                className="appIconBtn aiCloseBtn"
+                onClick={() => setShowImportSheet(false)}
+                aria-label={isZh ? "关闭" : "Close"}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="appActionDialogList">
+              <button
+                type="button"
+                className="appSheetItem"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  fileInputRef.current?.click();
+                }}
+              >
+                <FileAudio size={21} />
+                <div>
+                  <strong>{isZh ? "添加音频 / 字幕文件" : "Add Audio / Subtitle Files"}</strong>
+                  <span>
+                    {isZh
+                      ? "支持 MP3、WAV、M4A、OGG 与 .lrc / .srt 字幕文件"
+                      : "Supports MP3, WAV, M4A, OGG and .lrc / .srt files"}
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                className="appSheetItem"
+                onClick={() => {
+                  setShowImportSheet(false);
+                  folderInputRef.current?.click();
+                }}
+              >
+                <FolderOpen size={21} />
+                <div>
+                  <strong>{isZh ? "添加文件夹" : "Add Folder"}</strong>
+                  <span>
+                    {isZh
+                      ? "自动扫描文件夹内音频并匹配同名 .lrc / .srt 字幕"
+                      : "Automatically pairs audio files with matching .lrc / .srt subtitles"}
+                  </span>
+                </div>
+              </button>
+            </div>
+            <div className="appDialogActions">
+              <button
+                type="button"
+                className="appGhostPill"
+                onClick={() => setShowImportSheet(false)}
+              >
+                {isZh ? "取消" : "Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === Centered Download Subtitles Dialog === */}
+      {showDownloadSheet && (
+        <div className="appModalBackdrop" onClick={() => setShowDownloadSheet(false)}>
+          <div className="appDialog appActionDialog" onClick={(e) => e.stopPropagation()}>
+            <div className="aiModalHeader">
+              <h3>{isZh ? "选择下载字幕格式" : "Choose Download Format"}</h3>
+              <button
+                type="button"
+                className="appIconBtn aiCloseBtn"
+                onClick={() => setShowDownloadSheet(false)}
+                aria-label={isZh ? "关闭" : "Close"}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="appActionDialogList">
+              <button
+                type="button"
+                className="appSheetItem"
+                onClick={() => downloadExport("lrc")}
+              >
+                <Download size={20} />
+                <div>
+                  <strong>{isZh ? "下载 LRC 字幕 (.lrc)" : "Download LRC (.lrc)"}</strong>
+                  <span>
+                    {isZh
+                      ? "标准歌词时间轴格式 [mm:ss.xxx]"
+                      : "Standard synced lyrics format [mm:ss.xxx]"}
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                className="appSheetItem"
+                onClick={() => downloadExport("srt")}
+              >
+                <Download size={20} />
+                <div>
+                  <strong>{isZh ? "下载 SRT 字幕 (.srt)" : "Download SRT (.srt)"}</strong>
+                  <span>
+                    {isZh
+                      ? "标准影视起止时间字幕格式 HH:MM:SS,mmm"
+                      : "SubRip subtitle format with start & end timestamps"}
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                className="appSheetItem"
+                onClick={() => downloadExport("txt")}
+              >
+                <FileText size={20} />
+                <div>
+                  <strong>{isZh ? "下载纯文本 (.txt)" : "Download Plain Text (.txt)"}</strong>
+                  <span>
+                    {isZh
+                      ? "去除全部时间轴，仅保留纯字幕文字"
+                      : "Clean subtitle text without timestamps"}
+                  </span>
+                </div>
+              </button>
+            </div>
+            <div className="appDialogActions">
+              <button
+                type="button"
+                className="appGhostPill"
+                onClick={() => setShowDownloadSheet(false)}
+              >
+                {isZh ? "取消" : "Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* === AI Subtitle Generation Dialog (Offline Whisper + Compatible AI API) === */}
       {showAiModal && currentTrack?.audioUrl && (

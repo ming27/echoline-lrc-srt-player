@@ -3385,3 +3385,61 @@ button.secondaryButton {
   line-height: 1.45;
   word-break: break-word;
 }
+
+/* === Centered Action Dialogs (Import & Download) + App Precision Tip === */
+
+.appActionDialog {
+  width: min(92vw, 430px) !important;
+  text-align: left;
+}
+
+.appActionDialog h3 {
+  margin: 0;
+}
+
+.appActionDialogList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.appActionDialogList .appSheetItem {
+  border-radius: 12px;
+  border: 1px solid rgba(76, 75, 80, 0.55);
+  background: rgba(25, 28, 36, 0.72);
+  padding: 12px 14px;
+}
+
+.appActionDialogList .appSheetItem:hover {
+  border-color: rgba(99, 182, 255, 0.55);
+  background: rgba(22, 136, 255, 0.14);
+}
+
+.aiAppPromoNote {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(76, 75, 80, 0.55);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #a6a7b3;
+}
+
+.aiAppPromoLinks {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.aiAppPromoLinks a {
+  color: #63b6ff;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.aiAppPromoLinks a:hover {
+  text-decoration: underline;
+}
