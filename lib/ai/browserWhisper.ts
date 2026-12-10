@@ -57,6 +57,7 @@ export interface WhisperProgressEvent {
   stage: "decoding" | "loading" | "transcribing";
   percent: number;
   device?: "webgpu" | "wasm";
+  durationMs?: number;
 }
 
 export function getWhisperModelCachedSync(modelId: string): boolean {
@@ -169,6 +170,7 @@ export async function transcribeWithBrowserWhisper(params: {
 
   onProgress?.({ stage: "decoding", percent: 5 });
   const { pcm, durationMs } = await decodeAudioTo16kMono(audioBlob);
+  onProgress?.({ stage: "decoding", percent: 100, durationMs });
 
   if (signal?.aborted) {
     throw new DOMException("Aborted", "AbortError");

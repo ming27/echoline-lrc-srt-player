@@ -3336,6 +3336,26 @@ button.secondaryButton {
   border-color: #63b6ff;
 }
 
+.aiWarnBox {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  font-size: 12.5px;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.aiWarnIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #fbbf24;
+}
+
 .aiProgressBox {
   margin-top: 12px;
   padding: 10px 12px;

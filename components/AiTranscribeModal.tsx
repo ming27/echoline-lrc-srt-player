@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Cpu, Download, Globe, Loader2, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Cpu, Download, Globe, Loader2, Sparkles, X } from "lucide-react";
 import {
   BROWSER_WHISPER_MODELS,
   getWhisperModelCachedSync,
@@ -99,6 +99,7 @@ export function AiTranscribeModal({
   trackTitle,
   audioName,
   audioUrl,
+  durationMs = 0,
   onClose,
   onGenerated
 }: {
@@ -106,6 +107,7 @@ export function AiTranscribeModal({
   trackTitle: string;
   audioName: string;
   audioUrl: string;
+  durationMs?: number;
   onClose: () => void;
   onGenerated: (cues: SubtitleCue[], summary: string) => void;
 }) {
@@ -132,8 +134,16 @@ export function AiTranscribeModal({
   const [downloadingModel, setDownloadingModel] = useState<boolean>(false);
   const [running, setRunning] = useState<boolean>(false);
   const [progress, setProgress] = useState<WhisperProgressEvent | null>(null);
+  const [decodedDurationMs, setDecodedDurationMs] = useState<number>(durationMs);
   const [error, setError] = useState<string>("");
   const abortRef = useRef<AbortController | null>(null);
+
+  const effectiveDurationMs = Math.max(durationMs, decodedDurationMs);
+  const isOverFiveMinutes = effectiveDurationMs > 5 * 60 * 1000;
+
+  useEffect(() => {
+    setDecodedDurationMs(durationMs);
+  }, [durationMs]);
 
   const selectedModelCached = Boolean(cachedModels[browserModelId]);
   const selectedModelOption =
@@ -251,6 +261,9 @@ export function AiTranscribeModal({
           remoteHost: HF_HOSTS[mirror],
           signal: controller.signal,
           onProgress: (evt) => {
+            if (typeof evt.durationMs === "number" && evt.durationMs > 0) {
+              setDecodedDurationMs(evt.durationMs);
+            }
             if (evt.stage === "transcribing") {
               setCachedModels((prev) => ({ ...prev, [browserModelId]: true }));
               setDownloadingModel(false);
@@ -499,8 +512,8 @@ export function AiTranscribeModal({
 
             <div className="aiAppPromoNote">
               {isZh
-                ? "浏览器端内置轻量 Tiny / Base 模型，适合短音频体验；如需更高识别精度（Whisper Large v3 Turbo）或超长音频（最长 4 小时）离线转写，推荐使用 EchoLine 客户端（iOS / macOS / Android），或切换右侧「兼容 AI 接口」。"
-                : "Browser mode runs lightweight Tiny / Base models for quick clips. For higher accuracy (Whisper Large v3 Turbo) or long audio (up to 4h) offline, try the EchoLine native app (iOS / macOS / Android) or connect a Compatible AI API."}
+                ? "当前模型无法处理复杂语音或较长音频；使用 EchoLine App 可支持更精准、最长 4 小时的语音识别。"
+                : "This model cannot handle complex speech or longer audio. Use the EchoLine App for more accurate recognition of up to 4 hours of audio."}
               <div className="aiAppPromoLinks">
                 <a
                   href="https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618"
@@ -597,6 +610,17 @@ export function AiTranscribeModal({
                 />
               </label>
             </div>
+          </div>
+        )}
+
+        {running && tab === "browser" && isOverFiveMinutes && (
+          <div className="aiWarnBox" role="status">
+            <AlertTriangle size={15} className="aiWarnIcon" />
+            <span>
+              {isZh
+                ? "当前音频时间较长（超过 5 分钟），网页端可能会耗时更久、识别准确度下降，甚至出现无法生成的情况。"
+                : "This audio is over 5 minutes long. In the browser, it may take longer, have lower accuracy, or fail to generate."}
+            </span>
           </div>
         )}
 

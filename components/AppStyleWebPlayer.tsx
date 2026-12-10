@@ -2254,6 +2254,7 @@ export function AppStyleWebPlayer({
           trackTitle={currentTrack.title}
           audioName={currentTrack.audioName}
           audioUrl={currentTrack.audioUrl}
+          durationMs={durationMs}
           onClose={() => setShowAiModal(false)}
           onGenerated={(cues, summary) => {
             const generatedName = `${stripExt(currentTrack.audioName || currentTrack.title)}.srt`;
