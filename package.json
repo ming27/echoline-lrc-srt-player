@@ -9,7 +9,10 @@
     "url": "https://github.com/ming27/echoline-lrc-srt-player.git"
   },
   "scripts": {
+    "sync-whisper": "node scripts/sync-whisper-assets.mjs",
+    "predev": "node scripts/sync-whisper-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-whisper-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint"

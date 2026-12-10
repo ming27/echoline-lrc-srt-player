@@ -1,5 +1,16 @@
 import { createCueId, type SubtitleCue } from "@/lib/subtitles/parser";
-import type { WhisperWorkerProgress, WhisperWorkerRequest } from "./whisperWorker";
+
+interface WhisperWorkerProgress {
+  type: "status" | "progress" | "result" | "error";
+  id: number;
+  status?: string;
+  file?: string;
+  progress?: number;
+  device?: "webgpu" | "wasm";
+  chunks?: Array<{ text: string; timestamp: [number | null, number | null] }>;
+  text?: string;
+  error?: string;
+}
 
 export interface BrowserWhisperModelOption {
   id: string;
@@ -46,7 +57,7 @@ let nextRequestId = 1;
 
 function getWorker(): Worker {
   if (!sharedWorker) {
-    sharedWorker = new Worker(new URL("./whisperWorker.ts", import.meta.url), {
+    sharedWorker = new Worker("/whisper-worker.mjs", {
       type: "module"
     });
   }
@@ -130,7 +141,8 @@ export async function transcribeWithBrowserWhisper(params: {
     const onError = (err: ErrorEvent) => {
       cleanup();
       resetBrowserWhisperWorker();
-      reject(new Error(err.message || "Browser Whisper worker error"));
+      const detail = err.message || (err.filename ? `${err.filename}:${err.lineno}` : "Failed to initialize Whisper worker");
+      reject(new Error(`Whisper worker error: ${detail}`));
     };
 
     const onMessage = (event: MessageEvent<WhisperWorkerProgress>) => {
@@ -205,13 +217,16 @@ export async function transcribeWithBrowserWhisper(params: {
     worker.addEventListener("message", onMessage);
     worker.addEventListener("error", onError);
 
-    const request: WhisperWorkerRequest = {
-      id,
-      audio: pcm,
-      modelId,
-      language,
-      remoteHost
-    };
-    worker.postMessage(request, [pcm.buffer]);
+    worker.postMessage(
+      {
+        id,
+        audio: pcm,
+        modelId,
+        language,
+        remoteHost,
+        origin: window.location.origin
+      },
+      [pcm.buffer]
+    );
   });
 }

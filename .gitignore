@@ -17,3 +17,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 tsconfig.tsbuildinfo
+
+# Auto-copied browser Whisper WASM runtime (synced by scripts/sync-whisper-assets.mjs)
+public/whisper/
