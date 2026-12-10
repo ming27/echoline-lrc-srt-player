@@ -22,6 +22,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Sparkles,
   Timer,
   Trash2,
   X
@@ -54,6 +55,7 @@ import {
   SubtitleTranslatePopover,
   type TranslateSelectionAnchor
 } from "@/components/SubtitleTranslatePopover";
+import { AiTranscribeModal } from "@/components/AiTranscribeModal";
 
 type SiteLang = "zh" | "en";
 
@@ -144,6 +146,7 @@ export function AppStyleWebPlayer({
   const [showPlaylistDrawer, setShowPlaylistDrawer] = useState<boolean>(false);
   const [showImportSheet, setShowImportSheet] = useState<boolean>(false);
   const [showDownloadSheet, setShowDownloadSheet] = useState<boolean>(false);
+  const [showAiModal, setShowAiModal] = useState<boolean>(false);
   const [showSpeedMenu, setShowSpeedMenu] = useState<boolean>(false);
   const [showLoopDialog, setShowLoopDialog] = useState<boolean>(false);
   const [showSaveDialog, setShowSaveDialog] = useState<boolean>(false);
@@ -1364,7 +1367,23 @@ export function AppStyleWebPlayer({
                   >
                     <Plus size={25} />
                   </button>
-                  {/* Download button right after '+' whenever subtitles exist (LRC / SRT / Plain Text) */}
+                  {/* AI subtitle generation button whenever an audio track is loaded */}
+                  {currentTrack?.audioUrl && (
+                    <button
+                      type="button"
+                      className="appIconBtn appAiBtn"
+                      onClick={() => setShowAiModal(true)}
+                      title={
+                        isZh
+                          ? "AI 生成字幕（离线 Whisper / 兼容 API）"
+                          : "AI Generate Subtitles (Offline Whisper / Compatible API)"
+                      }
+                      aria-label={isZh ? "AI 生成字幕" : "AI Generate Subtitles"}
+                    >
+                      <Sparkles size={20} />
+                    </button>
+                  )}
+                  {/* Download button right after AI whenever subtitles exist (LRC / SRT / Plain Text) */}
                   {activeCues.length > 0 && (
                     <button
                       type="button"
@@ -1434,13 +1453,23 @@ export function AppStyleWebPlayer({
                 )}
                 <div className="appEmptyActions">
                   {currentTrack?.audioUrl ? (
-                    <button
-                      type="button"
-                      className="appPrimaryPill"
-                      onClick={() => subtitleOnlyInputRef.current?.click()}
-                    >
-                      {isZh ? "添加字幕" : "Add Subtitles"}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="appPrimaryPill"
+                        onClick={() => setShowAiModal(true)}
+                      >
+                        <Sparkles size={16} />
+                        {isZh ? "AI 生成字幕" : "AI Generate Subtitles"}
+                      </button>
+                      <button
+                        type="button"
+                        className="appSecondaryPill"
+                        onClick={() => subtitleOnlyInputRef.current?.click()}
+                      >
+                        {isZh ? "添加字幕" : "Add Subtitles"}
+                      </button>
+                    </>
                   ) : (
                     <>
                       <button
@@ -2178,6 +2207,34 @@ export function AppStyleWebPlayer({
 
       {/* === Minimal Page Footer (Copyright Only) === */}
       <footer className="webMinimalFooter">© 2026 EchoLine 声线 保留所有权利</footer>
+
+      {/* === AI Subtitle Generation Dialog (Offline Whisper + Compatible AI API) === */}
+      {showAiModal && currentTrack?.audioUrl && (
+        <AiTranscribeModal
+          isZh={isZh}
+          trackTitle={currentTrack.title}
+          audioName={currentTrack.audioName}
+          audioUrl={currentTrack.audioUrl}
+          onClose={() => setShowAiModal(false)}
+          onGenerated={(cues, summary) => {
+            const generatedName = `${stripExt(currentTrack.audioName || currentTrack.title)}.srt`;
+            setPlaylist((prev) =>
+              prev.map((track, idx) =>
+                idx === currentTrackIndex
+                  ? {
+                      ...track,
+                      cues,
+                      subtitleFormat: "srt",
+                      subtitleName: generatedName
+                    }
+                  : track
+              )
+            );
+            setLyricsVisible(true);
+            showToast(summary);
+          }}
+        />
+      )}
 
       {/* === Confirm Discard Edit Dialog === */}
       {showDiscardDialog && (

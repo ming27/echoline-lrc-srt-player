@@ -66,14 +66,17 @@ Then open **http://localhost:3000** in your browser.
   - Edit subtitle text inline and re-sync drifted LRC/SRT timestamps while listening.
   - Export updated subtitles as `.lrc`, `.srt`, or clean plain text `.txt`.
 - **Click-to-Translate & Pronunciation Popover**:
-  - Select any word or phrase inside subtitles to translate into your browser's language with studio audio pronunciation and local disk + browser caching.
+  - Select any word or phrase inside subtitles to translate into your browser's language with studio audio pronunciation and local disk + browser caching (runs directly via your own local Next.js server—zero dependency on EchoLine's cloud).
+- **AI Subtitle Generation (Browser Offline Whisper + Compatible AI APIs)**:
+  - **Built-in Lightweight Offline Whisper**: Run quantized `Whisper Tiny (~40 MB)` or `Whisper Base (~75 MB)` directly in your browser via WebGPU / WebAssembly (cached locally in browser storage; supports Hugging Face & HF-Mirror).
+  - **Compatible AI Transcription APIs**: Connect **OpenAI Whisper**, **Groq (`whisper-large-v3-turbo`)**, **SiliconFlow**, local **`faster-whisper-server` / Speaches**, or local **`whisper.cpp` server** via UI settings or `.env.local`.
 - **Responsive Desktop & Mobile UI**: Full studio layout on desktop, distraction-free player on mobile screens, with English & Simplified Chinese UI toggle.
 
 ---
 
 ## Configuration (Optional)
 
-Copy `.env.example` to `.env.local` if you want to customize ports or local cache paths:
+Copy `.env.example` to `.env.local` if you want to customize ports, cache paths, or a default AI transcription endpoint:
 
 ```bash
 cp .env.example .env.local
@@ -85,6 +88,10 @@ cp .env.example .env.local
 | `TRANSLATE_CACHE_FILE` | `./.cache/translate-cache.json` | Local disk cache for word lookups |
 | `SPEAK_CACHE_DIR` | `./.cache/speak-cache` | Local disk cache for pronunciation audio |
 | `MYMEMORY_EMAIL` | _(empty)_ | Optional email for higher MyMemory public fallback quota |
+| `AI_TRANSCRIBE_PROVIDER` | `openai` | `openai` (OpenAI-compatible `/v1/audio/transcriptions`) or `whispercpp` (`/inference`) |
+| `AI_TRANSCRIBE_BASE_URL` | _(empty)_ | Optional server-side default AI transcription endpoint |
+| `AI_TRANSCRIBE_API_KEY` | _(empty)_ | Optional server-side API key (kept on server, never exposed to browser) |
+| `AI_TRANSCRIBE_MODEL` | `whisper-1` | Default transcription model name |
 
 ---
 

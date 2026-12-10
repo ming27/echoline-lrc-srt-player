@@ -9,6 +9,10 @@ services:
       - TRANSLATE_CACHE_FILE=/app/data/translate-cache.json
       - SPEAK_CACHE_DIR=/app/data/speak-cache
       - MYMEMORY_EMAIL=${MYMEMORY_EMAIL:-}
+      - AI_TRANSCRIBE_PROVIDER=${AI_TRANSCRIBE_PROVIDER:-openai}
+      - AI_TRANSCRIBE_BASE_URL=${AI_TRANSCRIBE_BASE_URL:-}
+      - AI_TRANSCRIBE_API_KEY=${AI_TRANSCRIBE_API_KEY:-}
+      - AI_TRANSCRIBE_MODEL=${AI_TRANSCRIBE_MODEL:-whisper-1}
     volumes:
       - echoline_cache:/app/data
     restart: unless-stopped

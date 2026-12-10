@@ -65,15 +65,18 @@ git clone https://github.com/ming27/echoline-lrc-srt-player.git && cd echoline-l
 - **在线字幕编辑与时间戳打点导出**：
   - 边听边改字幕文案与时间轴，支持 LRC 实时打点与 SRT 起止时间校准；
   - 一键导出 `.lrc`、`.srt` 或纯文本 `.txt`。
-- **字幕划词翻译与真人发音**：
-  - 选中字幕中的单词或短语自动翻译为浏览器语言，支持真人读音及本地磁盘 + 浏览器持久化缓存。
+- **字幕划词翻译与真人发音（完全独立运行）**：
+  - 选中字幕中的单词或短语自动翻译为浏览器语言，支持真人读音及本地磁盘 + 浏览器持久化缓存（完全通过你本机的 Next.js 进程直连公开词典/发音接口，无需依赖任何第三方中转服务器）。
+- **AI 生成同步字幕（浏览器离线轻量 Whisper + 兼容 AI 接口）**：
+  - **浏览器离线轻量 Whisper**：内置 `Whisper Tiny (~40 MB)` 与 `Whisper Base (~75 MB)`，基于 WebGPU / WebAssembly 直接在浏览器本地推理并缓存模型，支持切换 Hugging Face 与 HF-Mirror（中国大陆镜像），断网可用。
+  - **兼容外部与本地 AI 接口**：内置一键预设，支持 **OpenAI Whisper**、**Groq（`whisper-large-v3-turbo`）**、**硅基流动 SiliconFlow**、本地 **`faster-whisper` / Speaches** 及本地 **`whisper.cpp server`**，可在弹窗内或 `.env.local` 自由配置。
 - **桌面 / 移动端自适应**：桌面端带完整功能展示，手机浏览器打开自动进入纯净全屏播放器，支持中英文一键切换。
 
 ---
 
 ## 可选环境变量配置
 
-如需自定义端口或缓存目录，可复制 `.env.example` 为 `.env.local`：
+如需自定义端口、缓存目录或默认 AI 转写接口，可复制 `.env.example` 为 `.env.local`：
 
 ```bash
 cp .env.example .env.local
@@ -85,6 +88,10 @@ cp .env.example .env.local
 | `TRANSLATE_CACHE_FILE` | `./.cache/translate-cache.json` | 划词翻译本地磁盘缓存文件 |
 | `SPEAK_CACHE_DIR` | `./.cache/speak-cache` | 单词读音本地磁盘缓存目录 |
 | `MYMEMORY_EMAIL` | _（留空）_ | 可选，填写后可提升 MyMemory 公共兜底翻译接口免费额度 |
+| `AI_TRANSCRIBE_PROVIDER` | `openai` | `openai`（兼容 `/v1/audio/transcriptions`）或 `whispercpp`（`/inference`） |
+| `AI_TRANSCRIBE_BASE_URL` | _（留空）_ | 可选，服务端默认 AI 语音转写接口地址 |
+| `AI_TRANSCRIBE_API_KEY` | _（留空）_ | 可选，服务端默认 API Key（不会下发到前端浏览器） |
+| `AI_TRANSCRIBE_MODEL` | `whisper-1` | 默认转写模型名称 |
 
 ---
 

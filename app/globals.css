@@ -3116,3 +3116,272 @@ button.secondaryButton {
   color: #bdbcc5;
   word-break: break-word;
 }
+
+/* === AI Subtitle Generation Modal (Browser Offline Whisper + Compatible AI API) === */
+
+.appAiBtn {
+  color: #63b6ff;
+}
+
+.appAiBtn:hover {
+  color: #93ceff;
+  background: rgba(99, 182, 255, 0.14);
+}
+
+.aiTranscribeDialog {
+  width: min(94vw, 500px) !important;
+  max-height: min(88dvh, 720px);
+  overflow-y: auto;
+  text-align: left;
+}
+
+.aiModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aiModalTitleWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aiModalTitleWrap h3 {
+  margin: 0;
+}
+
+.aiSparkleIcon {
+  color: #63b6ff;
+}
+
+.aiCloseBtn {
+  width: 32px;
+  height: 32px;
+}
+
+.aiTrackName {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: #93939e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aiTabBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(15, 18, 25, 0.72);
+  border: 1px solid rgba(76, 75, 80, 0.5);
+  margin-bottom: 14px;
+}
+
+.aiTabBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #bdbcc5;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.aiTabBtn.isActive {
+  background: rgba(22, 136, 255, 0.22);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(99, 182, 255, 0.45);
+}
+
+.aiSectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aiHintText {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #a6a7b3;
+}
+
+.aiModelList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aiModelCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(76, 75, 80, 0.65);
+  background: rgba(25, 28, 36, 0.75);
+  color: #f0f0f4;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.aiModelCard.isSelected {
+  border-color: #63b6ff;
+  background: rgba(22, 136, 255, 0.15);
+}
+
+.aiModelTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.aiModelSize {
+  font-size: 12px;
+  color: #63b6ff;
+  font-weight: 600;
+}
+
+.aiModelDesc {
+  font-size: 12px;
+  color: #9b9ca8;
+  line-height: 1.4;
+}
+
+.aiPresetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aiPresetChip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(76, 75, 80, 0.7);
+  background: rgba(25, 28, 36, 0.8);
+  color: #c7c8d3;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.aiPresetChip.isSelected {
+  border-color: #63b6ff;
+  background: rgba(22, 136, 255, 0.2);
+  color: #ffffff;
+}
+
+.aiFormStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aiFormGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 520px) {
+  .aiFormGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aiField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #bdbcc5;
+}
+
+.aiField input,
+.aiField select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(76, 75, 80, 0.75);
+  background: rgba(16, 19, 27, 0.9);
+  color: #f0f0f4;
+  font-size: 13px;
+  outline: none;
+}
+
+.aiField input:focus,
+.aiField select:focus {
+  border-color: #63b6ff;
+}
+
+.aiProgressBox {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(22, 136, 255, 0.1);
+  border: 1px solid rgba(99, 182, 255, 0.35);
+}
+
+.aiProgressRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #d8ecff;
+  margin-bottom: 8px;
+}
+
+.aiSpin {
+  animation: aiSpinAnim 1s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes aiSpinAnim {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.aiProgressTrack {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.aiProgressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1688ff, #63b6ff);
+  transition: width 0.25s ease;
+}
+
+.aiErrorBox {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fecaca;
+  font-size: 12.5px;
+  line-height: 1.45;
+  word-break: break-word;
+}
