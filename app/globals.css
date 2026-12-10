@@ -3252,9 +3252,17 @@ button.secondaryButton {
 }
 
 .aiModelSize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   color: #63b6ff;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.aiModelSize.isReady {
+  color: #4ade80;
 }
 
 .aiModelDesc {
@@ -3345,6 +3353,16 @@ button.secondaryButton {
   margin-bottom: 8px;
 }
 
+.aiProgressText {
+  flex: 1;
+}
+
+.aiProgressPct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #63b6ff;
+}
+
 .aiSpin {
   animation: aiSpinAnim 1s linear infinite;
   flex-shrink: 0;
@@ -3372,6 +3390,20 @@ button.secondaryButton {
   border-radius: 999px;
   background: linear-gradient(90deg, #1688ff, #63b6ff);
   transition: width 0.25s ease;
+}
+
+.aiProgressFill.isIndeterminate {
+  width: 42%;
+  animation: aiIndeterminateAnim 1.3s ease-in-out infinite;
+}
+
+@keyframes aiIndeterminateAnim {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
 }
 
 .aiErrorBox {

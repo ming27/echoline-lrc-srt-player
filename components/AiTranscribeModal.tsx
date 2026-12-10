@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Cpu, Globe, Loader2, Sparkles, X } from "lucide-react";
+import { CheckCircle2, Cpu, Download, Globe, Loader2, Sparkles, X } from "lucide-react";
 import {
   BROWSER_WHISPER_MODELS,
+  getWhisperModelCachedSync,
   HF_HOSTS,
+  isWhisperModelCached,
   transcribeWithBrowserWhisper,
   type WhisperProgressEvent
 } from "@/lib/ai/browserWhisper";
@@ -120,10 +122,22 @@ export function AiTranscribeModal({
   const [serverHasEnv, setServerHasEnv] = useState<boolean>(false);
 
   // Runtime state
+  const [cachedModels, setCachedModels] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const m of BROWSER_WHISPER_MODELS) {
+      initial[m.id] = getWhisperModelCachedSync(m.id);
+    }
+    return initial;
+  });
+  const [downloadingModel, setDownloadingModel] = useState<boolean>(false);
   const [running, setRunning] = useState<boolean>(false);
   const [progress, setProgress] = useState<WhisperProgressEvent | null>(null);
   const [error, setError] = useState<string>("");
   const abortRef = useRef<AbortController | null>(null);
+
+  const selectedModelCached = Boolean(cachedModels[browserModelId]);
+  const selectedModelOption =
+    BROWSER_WHISPER_MODELS.find((m) => m.id === browserModelId) ?? BROWSER_WHISPER_MODELS[0];
 
   useEffect(() => {
     try {
@@ -164,7 +178,16 @@ export function AiTranscribeModal({
       })
       .catch(() => {});
 
+    let active = true;
+    void Promise.all(
+      BROWSER_WHISPER_MODELS.map(async (m) => [m.id, await isWhisperModelCached(m.id)] as const)
+    ).then((entries) => {
+      if (!active) return;
+      setCachedModels(Object.fromEntries(entries));
+    });
+
     return () => {
+      active = false;
       abortRef.current?.abort();
     };
   }, []);
@@ -198,6 +221,7 @@ export function AiTranscribeModal({
   function handleCancel() {
     abortRef.current?.abort();
     setRunning(false);
+    setDownloadingModel(false);
     setProgress(null);
     onClose();
   }
@@ -205,6 +229,8 @@ export function AiTranscribeModal({
   async function handleStart() {
     if (running) return;
     setError("");
+    const needsDownload = tab === "browser" && !selectedModelCached;
+    setDownloadingModel(needsDownload);
     setRunning(true);
     const controller = new AbortController();
     abortRef.current = controller;
@@ -224,8 +250,15 @@ export function AiTranscribeModal({
           language,
           remoteHost: HF_HOSTS[mirror],
           signal: controller.signal,
-          onProgress: (evt) => setProgress(evt)
+          onProgress: (evt) => {
+            if (evt.stage === "transcribing") {
+              setCachedModels((prev) => ({ ...prev, [browserModelId]: true }));
+              setDownloadingModel(false);
+            }
+            setProgress(evt);
+          }
         });
+        setCachedModels((prev) => ({ ...prev, [browserModelId]: true }));
         if (cues.length === 0) {
           throw new Error(
             isZh ? "未识别到有效语音内容，请换用 Base 模型或外部 AI 接口重试。" : "No speech detected. Try Whisper Base or an external AI API."
@@ -282,28 +315,52 @@ export function AiTranscribeModal({
       setError(msg);
     } finally {
       setRunning(false);
+      setDownloadingModel(false);
       setProgress(null);
       abortRef.current = null;
     }
   }
 
+  const isDownloadingStage = running && tab === "browser" && downloadingModel && progress?.stage === "loading";
+  const showIndeterminateBar =
+    running &&
+    progress !== null &&
+    (progress.stage === "transcribing" || (!downloadingModel && progress.stage === "loading"));
+
   const stageLabel = (() => {
     if (!progress) return "";
     if (progress.stage === "decoding") {
-      return isZh ? "正在解码音频为 16kHz 语音流..." : "Decoding audio to 16kHz PCM...";
+      return isZh ? "正在准备音频..." : "Preparing audio...";
     }
     if (progress.stage === "loading") {
-      return isZh
-        ? `正在加载/缓存离线模型${progress.detail ? `：${progress.detail}` : "..."}`
-        : `Loading/caching offline model${progress.detail ? `: ${progress.detail}` : "..."}`;
+      if (downloadingModel) {
+        return isZh ? "正在下载离线模型..." : "Downloading offline model...";
+      }
+      return isZh ? "正在加载本地模型..." : "Loading local model...";
     }
     return tab === "browser"
       ? isZh
-        ? `正在本地推理生成时间轴${progress.device ? ` (${progress.device.toUpperCase()})` : "..."}`
-        : `Transcribing locally${progress.device ? ` (${progress.device.toUpperCase()})` : "..."}`
+        ? "正在本地生成字幕..."
+        : "Generating subtitles locally..."
       : isZh
       ? "正在调用 AI 接口转写字幕..."
       : "Transcribing via AI API...";
+  })();
+
+  const primaryButtonLabel = (() => {
+    if (running) {
+      if (isDownloadingStage) {
+        return isZh ? "正在下载..." : "Downloading...";
+      }
+      return isZh ? "正在生成..." : "Generating...";
+    }
+    if (tab === "browser") {
+      if (!selectedModelCached) {
+        return isZh ? "先下载后生成" : "Download & Generate";
+      }
+      return isZh ? "开始本地生成" : "Generate Locally";
+    }
+    return isZh ? "开始生成字幕" : "Generate Subtitles";
   })();
 
   return (
@@ -368,14 +425,19 @@ export function AiTranscribeModal({
         {tab === "browser" ? (
           <div className="aiSectionBody">
             <p className="aiHintText">
-              {isZh
-                ? "首次自动下载轻量模型并缓存在浏览器本地，之后断网可用，音频不上传任何服务器。"
-                : "Downloads a lightweight quantized Whisper model into browser cache once, then runs 100% offline with zero uploads."}
+              {selectedModelCached
+                ? isZh
+                  ? "所选模型已缓存在本地浏览器，无需再次下载，断网也可直接使用；音频不上传任何服务器。"
+                  : "Selected model is already cached in your browser — no download needed, works offline with zero uploads."
+                : isZh
+                ? `首次使用需下载 ${selectedModelOption.sizeLabel} 离线模型（预计 ${selectedModelOption.etaZh}，视网速而定），之后自动缓存在本地、无需重复下载。`
+                : `First use downloads ${selectedModelOption.sizeLabel} (${selectedModelOption.etaEn} depending on network), then caches locally for instant offline reuse.`}
             </p>
 
             <div className="aiModelList">
               {BROWSER_WHISPER_MODELS.map((item) => {
                 const selected = browserModelId === item.id;
+                const itemCached = Boolean(cachedModels[item.id]);
                 return (
                   <button
                     key={item.id}
@@ -386,7 +448,17 @@ export function AiTranscribeModal({
                   >
                     <div className="aiModelTop">
                       <strong>{isZh ? item.labelZh : item.labelEn}</strong>
-                      <span className="aiModelSize">{item.sizeLabel}</span>
+                      {itemCached ? (
+                        <span className="aiModelSize isReady">
+                          <CheckCircle2 size={13} />
+                          {isZh ? "已下载" : "Cached"}
+                        </span>
+                      ) : (
+                        <span className="aiModelSize">
+                          <Download size={13} />
+                          {item.sizeLabel} · {isZh ? item.etaZh : item.etaEn}
+                        </span>
+                      )}
                     </div>
                     <span className="aiModelDesc">{isZh ? item.descZh : item.descEn}</span>
                   </button>
@@ -532,12 +604,19 @@ export function AiTranscribeModal({
           <div className="aiProgressBox">
             <div className="aiProgressRow">
               <Loader2 size={15} className="aiSpin" />
-              <span>{stageLabel}</span>
+              <span className="aiProgressText">{stageLabel}</span>
+              {isDownloadingStage && (
+                <span className="aiProgressPct">{Math.max(0, Math.min(100, progress.percent))}%</span>
+              )}
             </div>
             <div className="aiProgressTrack">
               <div
-                className="aiProgressFill"
-                style={{ width: `${Math.max(6, Math.min(100, progress.percent))}%` }}
+                className={`aiProgressFill ${showIndeterminateBar ? "isIndeterminate" : ""}`}
+                style={
+                  showIndeterminateBar
+                    ? undefined
+                    : { width: `${Math.max(4, Math.min(100, progress.percent))}%` }
+                }
               />
             </div>
           </div>
@@ -555,13 +634,7 @@ export function AiTranscribeModal({
             disabled={running}
             onClick={() => void handleStart()}
           >
-            {running
-              ? isZh
-                ? "正在生成..."
-                : "Generating..."
-              : isZh
-              ? "开始生成字幕"
-              : "Generate Subtitles"}
+            {primaryButtonLabel}
           </button>
         </div>
       </div>

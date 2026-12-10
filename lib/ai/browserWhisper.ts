@@ -17,6 +17,8 @@ export interface BrowserWhisperModelOption {
   labelZh: string;
   labelEn: string;
   sizeLabel: string;
+  etaZh: string;
+  etaEn: string;
   descZh: string;
   descEn: string;
 }
@@ -26,7 +28,9 @@ export const BROWSER_WHISPER_MODELS: BrowserWhisperModelOption[] = [
     id: "onnx-community/whisper-tiny",
     labelZh: "Whisper Tiny（多语言 · 轻量极速）",
     labelEn: "Whisper Tiny (Multilingual · Fastest)",
-    sizeLabel: "~40 MB",
+    sizeLabel: "~65 MB",
+    etaZh: "约 5–15 秒",
+    etaEn: "~5–15s",
     descZh: "下载最快、内存占用最低，适合短音频快速试听与生成初稿。",
     descEn: "Smallest download and lowest memory usage, ideal for quick drafts."
   },
@@ -34,7 +38,9 @@ export const BROWSER_WHISPER_MODELS: BrowserWhisperModelOption[] = [
     id: "onnx-community/whisper-base",
     labelZh: "Whisper Base（多语言 · 均衡推荐）",
     labelEn: "Whisper Base (Multilingual · Balanced)",
-    sizeLabel: "~75 MB",
+    sizeLabel: "~100 MB",
+    etaZh: "约 10–30 秒",
+    etaEn: "~10–30s",
     descZh: "识别准确率明显高于 Tiny，兼顾速度与浏览器内存占用。",
     descEn: "Noticeably more accurate than Tiny while remaining browser-friendly."
   }
@@ -45,11 +51,57 @@ export const HF_HOSTS = {
   chinaMirror: "https://hf-mirror.com/"
 } as const;
 
+const CACHED_MODEL_STORAGE_PREFIX = "echoline_whisper_cached_v1:";
+
 export interface WhisperProgressEvent {
   stage: "decoding" | "loading" | "transcribing";
   percent: number;
-  detail?: string;
   device?: "webgpu" | "wasm";
+}
+
+export function getWhisperModelCachedSync(modelId: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markWhisperModelCached(modelId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`, "1");
+  } catch {
+    // ignore storage quota issues
+  }
+}
+
+export async function isWhisperModelCached(modelId: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    if ("caches" in window) {
+      const cache = await window.caches.open("transformers-cache");
+      const keys = await cache.keys();
+      const urls = keys.map((req) => req.url);
+      const hasEncoder = urls.some((u) => u.includes(modelId) && u.includes("encoder_model"));
+      const hasDecoder = urls.some((u) => u.includes(modelId) && u.includes("decoder_model"));
+      const cached = hasEncoder && hasDecoder;
+      try {
+        if (cached) {
+          window.localStorage.setItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`, "1");
+        } else {
+          window.localStorage.removeItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`);
+        }
+      } catch {
+        // ignore
+      }
+      return cached;
+    }
+  } catch {
+    // Fallback to localStorage
+  }
+  return getWhisperModelCachedSync(modelId);
 }
 
 let sharedWorker: Worker | null = null;
@@ -126,6 +178,9 @@ export async function transcribeWithBrowserWhisper(params: {
   const id = nextRequestId++;
 
   return new Promise((resolve, reject) => {
+    let downloadPct = 0;
+    let sawTotalProgress = false;
+
     const cleanup = () => {
       worker.removeEventListener("message", onMessage);
       worker.removeEventListener("error", onError);
@@ -151,21 +206,35 @@ export async function transcribeWithBrowserWhisper(params: {
 
       if (msg.type === "status") {
         if (msg.status === "loading") {
-          onProgress?.({ stage: "loading", percent: 10, device: msg.device });
+          onProgress?.({ stage: "loading", percent: downloadPct, device: msg.device });
         } else if (msg.status === "transcribing") {
-          onProgress?.({ stage: "transcribing", percent: 70, device: msg.device });
+          markWhisperModelCached(modelId);
+          onProgress?.({ stage: "transcribing", percent: 100, device: msg.device });
         }
         return;
       }
 
       if (msg.type === "progress") {
-        const pct = typeof msg.progress === "number" ? Math.round(msg.progress) : 0;
-        onProgress?.({
-          stage: "loading",
-          percent: Math.min(68, Math.max(10, Math.round(10 + pct * 0.58))),
-          detail: msg.file ? `${msg.file.split("/").pop()} (${pct}%)` : undefined,
-          device: msg.device
-        });
+        if (msg.status === "progress_total" && typeof msg.progress === "number") {
+          sawTotalProgress = true;
+          downloadPct = Math.max(downloadPct, Math.min(100, Math.round(msg.progress)));
+          onProgress?.({
+            stage: "loading",
+            percent: downloadPct,
+            device: msg.device
+          });
+        } else if (!sawTotalProgress && msg.status === "progress" && typeof msg.progress === "number") {
+          const isLargeFile = Boolean(msg.file && msg.file.endsWith(".onnx"));
+          if (isLargeFile) {
+            const approx = Math.min(99, Math.round(msg.progress * 0.9));
+            downloadPct = Math.max(downloadPct, approx);
+            onProgress?.({
+              stage: "loading",
+              percent: downloadPct,
+              device: msg.device
+            });
+          }
+        }
         return;
       }
 
