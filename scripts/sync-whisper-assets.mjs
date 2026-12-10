@@ -11,10 +11,10 @@ const transformersSrc = path.join(
   "@huggingface",
   "transformers",
   "dist",
-  "transformers.web.min.js"
+  "transformers.min.js"
 );
 if (fs.existsSync(transformersSrc)) {
-  fs.copyFileSync(transformersSrc, path.join(outDir, "transformers.web.min.js"));
+  fs.copyFileSync(transformersSrc, path.join(outDir, "transformers.min.js"));
 }
 
 const ortDist = path.join(root, "node_modules", "onnxruntime-web", "dist");

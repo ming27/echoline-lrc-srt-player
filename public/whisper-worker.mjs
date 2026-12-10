@@ -1,4 +1,4 @@
-import { env, pipeline } from "/whisper/ort/transformers.web.min.js";
+import { env, pipeline } from "/whisper/ort/transformers.min.js";
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
