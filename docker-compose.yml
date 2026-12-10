@@ -1,0 +1,17 @@
+services:
+  echoline-web:
+    build: .
+    container_name: echoline-web
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - PORT=3000
+      - TRANSLATE_CACHE_FILE=/app/data/translate-cache.json
+      - SPEAK_CACHE_DIR=/app/data/speak-cache
+      - MYMEMORY_EMAIL=${MYMEMORY_EMAIL:-}
+    volumes:
+      - echoline_cache:/app/data
+    restart: unless-stopped
+
+volumes:
+  echoline_cache:

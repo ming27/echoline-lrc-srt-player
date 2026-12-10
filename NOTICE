@@ -1,0 +1,24 @@
+EchoLine Web — Local LRC & SRT Subtitle Audio Player
+Copyright (C) 2026 Mingtao Lyu (https://echoline.ming27.com/)
+
+License Scope
+-------------
+The source code in this repository (EchoLine Web) is licensed under the
+GNU Affero General Public License v3.0 (AGPL-3.0). See the LICENSE file
+for full terms.
+
+If you modify this software and make a modified version accessible to
+users over a network (for example, hosting a public web service), the
+AGPL-3.0 license requires you to provide the Corresponding Source of your
+modified version under the same AGPL-3.0 license.
+
+Native Applications & Trademarks
+--------------------------------
+1. The EchoLine native applications for iOS, iPadOS, macOS, and Android
+   (including offline on-device Whisper AI transcription) are separate,
+   proprietary products and are NOT covered by this repository's license.
+2. "EchoLine", "声线", and the EchoLine app icon / logo are trademarks of
+   Mingtao Lyu. The AGPL-3.0 license grants rights to the source code only
+   and does not grant permission to use EchoLine trademarks to imply
+   official endorsement or affiliation for third-party forks or hosted
+   instances.

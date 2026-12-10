@@ -1,0 +1,32 @@
+{
+  "name": "echoline-web",
+  "version": "1.0.3",
+  "description": "Free 100% local browser LRC & SRT subtitle audio player with sentence looping, timestamp editing, and word translation.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://echoline.ming27.com/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ming27/echoline-lrc-srt-player.git"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "dependencies": {
+    "next": "^16.0.7",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "lucide-react": "^0.561.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
+  }
+}
