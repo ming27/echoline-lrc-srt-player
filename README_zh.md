@@ -1,7 +1,7 @@
 # EchoLine Web（声线网页版）— 开源本地 LRC / SRT 字幕音频播放器
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
-[![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](./Dockerfile)
 
 [English](./README.md) | 简体中文
@@ -17,7 +17,7 @@
 
 ## 一键本地部署
 
-环境要求：**Node.js 18+**（或 **Docker**），无需数据库，无需配置任何 API Key，下载即用。
+环境要求：**Node.js 24 或更新版本**（建议使用 24 LTS），或使用 **Docker**，无需数据库，无需配置任何 API Key，下载即用。
 
 ### macOS / Linux（一条命令一键启动）
 

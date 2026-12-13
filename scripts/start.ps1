@@ -17,13 +17,13 @@ $RootDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $RootDir
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Write-Error "Node.js is not installed. Please install Node.js 18+ from https://nodejs.org/"
+    Write-Error "Node.js is not installed. Please install Node.js 24+ (24 LTS recommended) from https://nodejs.org/"
     exit 1
 }
 
 $NodeMajor = [int](node -p "process.versions.node.split('.')[0]")
-if ($NodeMajor -lt 18) {
-    Write-Error "Node.js 18+ is required (found $(node -v)). Please upgrade Node.js."
+if ($NodeMajor -lt 24) {
+    Write-Error "Node.js 24+ (24 LTS recommended) is required (found $(node -v)). Please upgrade Node.js."
     exit 1
 }
 

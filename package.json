@@ -18,7 +18,7 @@
     "lint": "next lint"
   },
   "engines": {
-    "node": ">=18.18.0"
+    "node": ">=24.0.0"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

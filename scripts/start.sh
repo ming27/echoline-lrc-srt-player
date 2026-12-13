@@ -26,15 +26,15 @@ for arg in "$@"; do
   esac
 done
 
-# 1. Verify Node.js >= 18
+# 1. Verify Node.js >= 24
 if ! command -v node >/dev/null 2>&1; then
-  echo "[Error] Node.js is not installed. Please install Node.js 18+ from https://nodejs.org/" >&2
+  echo "[Error] Node.js is not installed. Please install Node.js 24+ (24 LTS recommended) from https://nodejs.org/" >&2
   exit 1
 fi
 
 NODE_MAJOR="$(node -p "process.versions.node.split('.')[0]")"
-if [ "$NODE_MAJOR" -lt 18 ]; then
-  echo "[Error] Node.js 18+ is required (found $(node -v)). Please upgrade Node.js." >&2
+if [ "$NODE_MAJOR" -lt 24 ]; then
+  echo "[Error] Node.js 24+ (24 LTS recommended) is required (found $(node -v)). Please upgrade Node.js." >&2
   exit 1
 fi
 

@@ -1,7 +1,7 @@
 # EchoLine Web — Open-Source Local LRC & SRT Subtitle Audio Player
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
-[![Node.js 18+](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](./Dockerfile)
 
 English | [简体中文](./README_zh.md)
@@ -11,13 +11,13 @@ English | [简体中文](./README_zh.md)
 - **Try Hosted Web Player (EN)**: https://echoline.ming27.com/en/web-player
 - **在线体验网页版 (中文)**: https://echoline.ming27.com/web-player
 - **Official Website**: https://echoline.ming27.com/
-- **Native Apps (Offline Whisper AI)**: [App Store (iOS / macOS)](https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+- **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad)](https://apps.apple.com/gb/app/echoline-ai-shadowing-studio/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 ---
 
 ## One-Click Local Deployment
 
-Requirements: **Node.js 18+** (or **Docker**). No database, no API keys required.
+Requirements: **Node.js 24 or later** (24 LTS recommended), or **Docker**. No database, no API keys required.
 
 ### macOS / Linux (One Command)
 
@@ -99,7 +99,7 @@ cp .env.example .env.local
 
 Need to generate synced `.lrc` / `.srt` subtitles from raw audio or videos without existing transcripts? The native **EchoLine** apps include **on-device Whisper AI speech recognition** completely offline with no per-minute cloud fees:
 
-- [Download on the App Store (iOS / iPadOS / macOS)](https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618)
+- [Download on the App Store (iPhone / iPad)](https://apps.apple.com/gb/app/echoline-ai-shadowing-studio/id6829430618)
 - [Get it on Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 > Note: This repository contains the open-source **Web Player** only. The native iOS, macOS, and Android apps are proprietary and not part of this repository.
