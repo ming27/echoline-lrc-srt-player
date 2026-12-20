@@ -112,4 +112,4 @@ This project is licensed under the **GNU Affero General Public License v3.0 (AGP
 
 - You are free to download, self-host, study, and modify EchoLine Web.
 - If you host a modified version over a network for others to use, AGPL-3.0 requires you to release your modified source code under AGPL-3.0 as well.
-- The `EchoLine` / `声线` trademarks and app logo remain the property of Mingtao Lyu.
+- The `EchoLine` / `回声笺` trademarks and app logo remain the property of Mingtao Lyu.

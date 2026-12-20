@@ -1219,9 +1219,9 @@ export function AppStyleWebPlayer({
         <a href="/" className="homeBrand">
           <img
             src="/assets/app-icon.png"
-            alt={isZh ? "EchoLine 声线 Logo" : "EchoLine Logo"}
+            alt={isZh ? "EchoLine 回声笺 Logo" : "EchoLine Logo"}
           />
-          <span>{isZh ? "EchoLine 声线" : "EchoLine"}</span>
+          <span>{isZh ? "EchoLine 回声笺" : "EchoLine"}</span>
         </a>
         <div className="homeNavRight">
           <div className={`homeNavLinks ${mobileMenuOpen ? "open" : ""}`}>
@@ -2033,7 +2033,7 @@ export function AppStyleWebPlayer({
         <div className="webAppCtaBand">
           <div className="webAppCtaCopy">
             <span className="webHeroTag" style={{ marginBottom: 12 }}>
-              {isZh ? "EchoLine 声线全平台客户端" : "EchoLine Native App"}
+              {isZh ? "EchoLine 回声笺全平台客户端" : "EchoLine Native App"}
             </span>
             <h3>
               {isZh
@@ -2077,7 +2077,7 @@ export function AppStyleWebPlayer({
           <div className="webAppCtaButtons">
             <a
               className="webCtaBtn webCtaApple"
-              href="https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618"
+              href="https://apps.apple.com/app/id6829430618"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -2104,7 +2104,7 @@ export function AppStyleWebPlayer({
       </section>
 
       {/* === Minimal Page Footer (Copyright Only) === */}
-      <footer className="webMinimalFooter">© 2026 EchoLine 声线 保留所有权利</footer>
+      <footer className="webMinimalFooter">© 2026 EchoLine 回声笺 保留所有权利</footer>
 
       {/* === Centered Import Dialog (Matching AI & Confirm Dialogs) === */}
       {showImportSheet && (

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     "MP3 挂载 SRT 字幕",
     "LRC 时间轴调整",
     "逐句循环复读",
-    "EchoLine 声线",
+    "EchoLine 回声笺",
     "LRC Player",
     "SRT Audio Player"
   ],

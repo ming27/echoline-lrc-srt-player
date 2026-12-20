@@ -1,4 +1,4 @@
-# EchoLine Web（声线网页版）— 开源本地 LRC / SRT 字幕音频播放器
+# EchoLine Web（回声笺网页版）— 开源本地 LRC / SRT 字幕音频播放器
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
 [![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -11,7 +11,7 @@
 - **免费在线网页版 (中文)**: https://echoline.ming27.com/web-player
 - **Free Web Player (EN)**: https://echoline.ming27.com/en/web-player
 - **官方网站**: https://echoline.ming27.com/
-- **原生客户端（内置离线 Whisper AI 生成字幕）**: [App Store（iOS / macOS）](https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618) · [Google Play（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+- **原生客户端（内置离线 Whisper AI 生成字幕）**: [App Store（iOS / macOS）](https://apps.apple.com/app/id6829430618) · [Google Play（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 ---
 
@@ -99,7 +99,7 @@ cp .env.example .env.local
 
 如果手头只有纯音频或视频、没有现成字幕，EchoLine 原生客户端内置 **本地离线 Whisper AI 语音转字幕**，不联网即可生成高精度 `.lrc` / `.srt` 字幕，无按分钟计费压力：
 
-- [App Store 下载（iOS / iPadOS / macOS）](https://apps.apple.com/cn/app/%E5%A3%B0%E7%BA%BF-echoline-ai%E5%AD%97%E5%B9%95%E4%B8%8E%E5%BD%B1%E5%AD%90%E8%B7%9F%E8%AF%BB/id6829430618)
+- [App Store 下载（iOS / iPadOS / macOS）](https://apps.apple.com/app/id6829430618)
 - [Google Play 下载（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 > 说明：本仓库仅包含 **EchoLine Web 网页版播放器** 开源源码；iOS / macOS / Android 原生客户端为独立闭源软件，不包含在本仓库中。
@@ -112,4 +112,4 @@ cp .env.example .env.local
 
 - 欢迎个人自由下载、本地一键部署、学习研究与二次开发；
 - 如果你修改了源码并将其部署为公开网络服务提供给他人使用，AGPL-3.0 要求你必须以相同的 AGPL-3.0 协议公开修改后的完整源码；
-- “EchoLine / 声线” 商标及应用图标版权归作者所有。
+- “EchoLine / 回声笺” 商标及应用图标版权归作者所有。
