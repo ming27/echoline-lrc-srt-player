@@ -1,6 +1,6 @@
 # EchoLine Web（回声笺网页版）— 开源本地 LRC / SRT 字幕音频播放器
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
+[![License: Personal Non-Commercial](https://img.shields.io/badge/License-Personal%20Non--Commercial-red.svg)](./LICENSE)
 [![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](./Dockerfile)
 
@@ -106,10 +106,10 @@ cp .env.example .env.local
 
 ---
 
-## 开源协议（AGPL-3.0）
+## 许可协议（仅限个人本地非商业自用）
 
-本项目采用 **GNU Affero General Public License v3.0（AGPL-3.0）** 开源协议，详见 [`LICENSE`](./LICENSE) 与 [`NOTICE`](./NOTICE)：
+本仓库为**源码可见（Source-Available）**项目，采用 **EchoLine Web 个人本地非商业使用许可协议（保留所有权利）**，详见 [`LICENSE`](./LICENSE) 与 [`NOTICE`](./NOTICE)：
 
-- 欢迎个人自由下载、本地一键部署、学习研究与二次开发；
-- 如果你修改了源码并将其部署为公开网络服务提供给他人使用，AGPL-3.0 要求你必须以相同的 AGPL-3.0 协议公开修改后的完整源码；
+- **允许**：仅限个人在自己的本地设备上下载、编译与运行，用于个人学习与非商业自用；
+- **严禁**：未经作者书面授权（`support@mail.ming27.com`），**严禁公开部署/托管为网站或网络服务供他人使用，严禁任何形式的商业使用或售卖/转售给他人**；
 - “EchoLine / 回声笺” 商标及应用图标版权归作者所有。

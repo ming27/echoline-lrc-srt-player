@@ -1,6 +1,6 @@
 # EchoLine Web — Open-Source Local LRC & SRT Subtitle Audio Player
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
+[![License: Personal Non-Commercial](https://img.shields.io/badge/License-Personal%20Non--Commercial-red.svg)](./LICENSE)
 [![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](./Dockerfile)
 
@@ -108,8 +108,8 @@ Need to generate synced `.lrc` / `.srt` subtitles from raw audio or videos witho
 
 ## License
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE) for details.
+This repository is **source-available** and licensed under the **EchoLine Web Personal Non-Commercial Local Use License (All Rights Reserved)** — see [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE) for full terms.
 
-- You are free to download, self-host, study, and modify EchoLine Web.
-- If you host a modified version over a network for others to use, AGPL-3.0 requires you to release your modified source code under AGPL-3.0 as well.
-- The `EchoLine` / `回声笺` trademarks and app logo remain the property of Mingtao Lyu.
+- **Allowed:** Individual, non-commercial local study and personal use on your own device only.
+- **Prohibited:** Public/shared website deployment or hosting, any commercial use, and selling or reselling to others without prior written permission (`support@mail.ming27.com`).
+- The `EchoLine` / `回声笺` trademarks and app logo remain the exclusive property of Mingtao Lyu.
