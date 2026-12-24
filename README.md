@@ -11,7 +11,19 @@ English | [简体中文](./README_zh.md)
 - **Try Hosted Web Player (EN)**: https://echoline.ming27.com/en/web-player
 - **在线体验网页版 (中文)**: https://echoline.ming27.com/web-player
 - **Official Website**: https://echoline.ming27.com/
-- **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad)](https://apps.apple.com/gb/app/echoline-ai-shadowing-studio/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+- **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad / Mac)](https://apps.apple.com/app/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+
+### Free Online LRC & SRT Subtitle Tools (No Install, 100% Local)
+
+| Tool | What It Does |
+| --- | --- |
+| [**Free Online LRC Editor**](https://echoline.ming27.com/lrc-editor) | Sync lyrics with MP3/WAV audio in real time, shift timestamps (`±ms`), and export clean `.lrc` files |
+| [**Free Online LRC Player**](https://echoline.ming27.com/lrc-player) | Play local MP3/M4A audio with synced `.lrc` lyrics, sentence A-B loop, and speed control |
+| [**Free Online SRT Editor**](https://echoline.ming27.com/srt-editor) | Edit `.srt` cue text and start/end timings while listening to audio, then export standard SubRip `.srt` |
+| [**Free Online SRT Audio Player**](https://echoline.ming27.com/srt-player) | Pair local audio directly with `.srt` subtitles for podcast shadowing and blind listening |
+| [**LRC to SRT Converter Online**](https://echoline.ming27.com/lrc-to-srt) | Instant browser-local `.lrc` → `.srt` conversion with millisecond timing shift (zero upload) |
+| [**SRT to LRC Converter Online**](https://echoline.ming27.com/srt-to-lrc) | Instant browser-local `.srt` → `[mm:ss.xx]` `.lrc` conversion for music & language players |
+| [**Bilingual Subtitle Translator**](https://echoline.ming27.com/subtitle-translator) | Interactive SRT & LRC translation with tap-to-lookup vocabulary and bilingual playback |
 
 ---
 

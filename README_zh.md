@@ -13,6 +13,18 @@
 - **官方网站**: https://echoline.ming27.com/
 - **原生客户端（内置离线 Whisper AI 生成字幕）**: [App Store（iOS / macOS）](https://apps.apple.com/app/id6829430618) · [Google Play（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
+### 免费在线 LRC / SRT 字幕工具箱（免安装、纯本地运行）
+
+| 在线工具 | 核心功能 |
+| --- | --- |
+| [**在线 LRC 编辑器 (Online LRC Editor)**](https://echoline.ming27.com/lrc-editor) | 导入本地 MP3/WAV 边听边打点同步歌词，支持整体毫秒级偏移与导出标准 `.lrc` |
+| [**在线 LRC 播放器 (Online LRC Player)**](https://echoline.ming27.com/lrc-player) | 本地音频外挂 `.lrc` 歌词同步滚屏、单句循环复读与倍速精听 |
+| [**在线 SRT 编辑器 (Online SRT Editor)**](https://echoline.ming27.com/srt-editor) | 边听音频边精修 `.srt` 字幕文案与起止时间戳，一键导出干净 `.srt` |
+| [**在线 SRT 音频播放器 (Online SRT Player)**](https://echoline.ming27.com/srt-player) | 无需转视频，直接给本地播客/音频挂载 `.srt` 字幕进行盲听与影子跟读 |
+| [**LRC 转 SRT 在线转换器 (LRC to SRT)**](https://echoline.ming27.com/lrc-to-srt) | 纯浏览器本地 `.lrc` 转 `.srt`，支持毫秒偏移调整，文件不上传服务器 |
+| [**SRT 转 LRC 在线转换器 (SRT to LRC)**](https://echoline.ming27.com/srt-to-lrc) | 将影视/播客 `.srt` 字幕秒转为音乐播放器与精听 App 兼容的 `.lrc` |
+| [**在线双语字幕翻译 (Subtitle Translator)**](https://echoline.ming27.com/subtitle-translator) | 支持 SRT / LRC 字幕划词查词、发音与双语对照精听 |
+
 ---
 
 ## 一键本地部署
