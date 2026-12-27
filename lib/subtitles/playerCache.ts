@@ -2,6 +2,15 @@ import type { SubtitleCue, SubtitleFormat } from "./parser";
 
 export type CachedPlayMode = "sequential" | "shuffle" | "singleLoop";
 
+export interface WebSubtitleTrack {
+  id: string;
+  label: string;
+  fileName: string | null;
+  format: SubtitleFormat;
+  cues: SubtitleCue[];
+  isTranslation?: boolean;
+}
+
 export interface CachedTrackMeta {
   id: string;
   title: string;
@@ -10,6 +19,8 @@ export interface CachedTrackMeta {
   subtitleName: string | null;
   subtitleFormat: SubtitleFormat;
   cues: SubtitleCue[];
+  subtitleTracks?: WebSubtitleTrack[];
+  activeSubtitleTrackId?: string | null;
 }
 
 export interface CachedPlayerSession {

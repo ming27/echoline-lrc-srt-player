@@ -12,6 +12,7 @@ import {
   FileAudio,
   FileText,
   FolderOpen,
+  Layers,
   ListMusic,
   Pause,
   Pencil,
@@ -33,6 +34,7 @@ import {
   findActiveCueIndex,
   formatLrcTimestamp,
   formatSrtTimestamp,
+  formatVttTimestamp,
   normalizeCuesEndTimes,
   parseFlexibleTimestamp,
   parseSubtitles,
@@ -48,7 +50,8 @@ import {
   pruneAudioBlobs,
   putAudioBlob,
   savePlayerSession,
-  type CachedPlayMode
+  type CachedPlayMode,
+  type WebSubtitleTrack
 } from "@/lib/subtitles/playerCache";
 import { cleanSelectedText } from "@/lib/translate/lang";
 import {
@@ -68,11 +71,35 @@ interface WebTrack {
   subtitleName: string | null;
   subtitleFormat: SubtitleFormat;
   cues: SubtitleCue[];
+  subtitleTracks: WebSubtitleTrack[];
+  activeSubtitleTrackId: string | null;
 }
 
 const RATES = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] as const;
 const AUDIO_EXT_RE = /\.(mp3|wav|m4a|aac|ogg|flac|opus|webm)$/i;
-const SUB_EXT_RE = /\.(lrc|srt)$/i;
+const SUB_EXT_RE = /\.(lrc|srt|vtt)$/i;
+
+let subtitleTrackUid = Date.now();
+function nextSubtitleTrackId(): string {
+  subtitleTrackUid += 1;
+  return `sub-${subtitleTrackUid}`;
+}
+
+function buildSubtitleLabel(fileName: string | null, format: SubtitleFormat): string {
+  if (fileName && fileName.trim()) {
+    return fileName.trim();
+  }
+  return format.toUpperCase();
+}
+
+function resolveActiveSubtitleTrack(track: WebTrack | null): WebSubtitleTrack | null {
+  if (!track || track.subtitleTracks.length === 0) return null;
+  if (track.activeSubtitleTrackId) {
+    const found = track.subtitleTracks.find((s) => s.id === track.activeSubtitleTrackId);
+    if (found) return found;
+  }
+  return track.subtitleTracks[0] ?? null;
+}
 
 const PLAYER_TITLE_ZH = "EchoLine Web LRC / SRT 字幕播放器 – 免费本地音频同步、微调与导出";
 const PLAYER_TITLE_EN = "Free Online LRC & SRT Audio Player – Synced Subtitles & Timestamp Editor | EchoLine";
@@ -185,8 +212,20 @@ export function AppStyleWebPlayer({
       ? playlist[currentTrackIndex]
       : null;
 
-  const activeCues = isEditing ? draftCues : currentTrack?.cues ?? [];
-  const activeFormat: SubtitleFormat = currentTrack?.subtitleFormat ?? "lrc";
+  const activeSubtitleTrack = useMemo(
+    () => resolveActiveSubtitleTrack(currentTrack),
+    [currentTrack]
+  );
+  const subtitleTracks = currentTrack?.subtitleTracks ?? [];
+  const activeSubtitleIndex = activeSubtitleTrack
+    ? subtitleTracks.findIndex((s) => s.id === activeSubtitleTrack.id)
+    : -1;
+  const activeCues = isEditing
+    ? draftCues
+    : activeSubtitleTrack?.cues ?? currentTrack?.cues ?? [];
+  const activeFormat: SubtitleFormat =
+    activeSubtitleTrack?.format ?? currentTrack?.subtitleFormat ?? "lrc";
+  const isTimedRangeFormat = activeFormat === "srt" || activeFormat === "vtt";
 
   const currentSentenceIndex = useMemo(
     () => findActiveCueIndex(activeCues, positionMs, activeFormat),
@@ -273,15 +312,38 @@ export function AppStyleWebPlayer({
               hasBlob = true;
             }
           }
+          const restoredTracksList: WebSubtitleTrack[] =
+            Array.isArray(meta.subtitleTracks) && meta.subtitleTracks.length > 0
+              ? meta.subtitleTracks
+              : meta.cues && meta.cues.length > 0
+              ? [
+                  {
+                    id: nextSubtitleTrackId(),
+                    label: buildSubtitleLabel(meta.subtitleName, meta.subtitleFormat),
+                    fileName: meta.subtitleName,
+                    format: meta.subtitleFormat,
+                    cues: meta.cues
+                  }
+                ]
+              : [];
+          const activeSubId =
+            meta.activeSubtitleTrackId &&
+            restoredTracksList.some((s) => s.id === meta.activeSubtitleTrackId)
+              ? meta.activeSubtitleTrackId
+              : restoredTracksList[0]?.id ?? null;
+          const activeSub =
+            restoredTracksList.find((s) => s.id === activeSubId) ?? restoredTracksList[0] ?? null;
           restoredTracks.push({
             id: meta.id,
             title: meta.title,
             audioName: meta.audioName,
             audioUrl,
             hasAudioBlob: hasBlob,
-            subtitleName: meta.subtitleName,
-            subtitleFormat: meta.subtitleFormat,
-            cues: meta.cues ?? []
+            subtitleName: activeSub?.fileName ?? meta.subtitleName,
+            subtitleFormat: activeSub?.format ?? meta.subtitleFormat,
+            cues: activeSub?.cues ?? meta.cues ?? [],
+            subtitleTracks: restoredTracksList,
+            activeSubtitleTrackId: activeSubId
           });
         }
         if (cancelled) {
@@ -326,7 +388,9 @@ export function AppStyleWebPlayer({
         hasAudioBlob: tr.hasAudioBlob,
         subtitleName: tr.subtitleName,
         subtitleFormat: tr.subtitleFormat,
-        cues: tr.cues
+        cues: tr.cues,
+        subtitleTracks: tr.subtitleTracks,
+        activeSubtitleTrackId: tr.activeSubtitleTrackId
       })),
       currentTrackIndex,
       positionMs: overridePosMs ?? positionMs,
@@ -588,11 +652,22 @@ export function AppStyleWebPlayer({
       }
       if (currentTrackIndex >= 0) {
         setPlaylist((prev) =>
-          prev.map((tr, idx) =>
-            idx === currentTrackIndex
-              ? { ...tr, cues: normalizeCuesEndTimes(tr.cues, tr.subtitleFormat, dur) }
-              : tr
-          )
+          prev.map((tr, idx) => {
+            if (idx !== currentTrackIndex) return tr;
+            const nextSubtitleTracks = tr.subtitleTracks.map((sub) => ({
+              ...sub,
+              cues: normalizeCuesEndTimes(sub.cues, sub.format, dur)
+            }));
+            const activeSub =
+              nextSubtitleTracks.find((s) => s.id === tr.activeSubtitleTrackId) ??
+              nextSubtitleTracks[0] ??
+              null;
+            return {
+              ...tr,
+              subtitleTracks: nextSubtitleTracks,
+              cues: activeSub ? activeSub.cues : normalizeCuesEndTimes(tr.cues, tr.subtitleFormat, dur)
+            };
+          })
         );
       }
     };
@@ -653,7 +728,7 @@ export function AppStyleWebPlayer({
     const onKeyDown = (e: KeyboardEvent) => {
       if (isEditing && e.ctrlKey && e.key === "Enter") {
         e.preventDefault();
-        if (activeFormat === "srt") {
+        if (isTimedRangeFormat) {
           stampSrtEndAndNext();
         } else {
           stampLrcAndNext();
@@ -693,51 +768,90 @@ export function AppStyleWebPlayer({
     const audioFiles = files.filter((f) => AUDIO_EXT_RE.test(f.name) || f.type.startsWith("audio/"));
     const subFiles = files.filter((f) => SUB_EXT_RE.test(f.name));
 
-    const subMap = new Map<string, File>();
+    const subMap = new Map<string, File[]>();
     for (const sf of subFiles) {
-      subMap.set(stripExt(sf.name).toLowerCase(), sf);
+      const key = stripExt(sf.name).toLowerCase();
+      const bucket = subMap.get(key) ?? [];
+      bucket.push(sf);
+      subMap.set(key, bucket);
     }
 
-    // Subtitle-only import -> attach / replace subtitles on current track
+    // Subtitle-only import -> append/update subtitle tracks on current track
     if (audioFiles.length === 0 && subFiles.length > 0) {
-      const subFile = subFiles[0];
-      const text = await subFile.text();
-      const fmt = detectSubtitleFormat(subFile.name, text);
-      const parsed = parseSubtitles(text, fmt, subFile.name, durationMs);
+      const parsedSubs: WebSubtitleTrack[] = [];
+      for (const subFile of subFiles) {
+        const text = await subFile.text();
+        const fmt = detectSubtitleFormat(subFile.name, text);
+        const parsed = parseSubtitles(text, fmt, subFile.name, durationMs);
+        parsedSubs.push({
+          id: nextSubtitleTrackId(),
+          label: buildSubtitleLabel(subFile.name, parsed.format),
+          fileName: subFile.name,
+          format: parsed.format,
+          cues: parsed.cues
+        });
+      }
+      const lastImported = parsedSubs[parsedSubs.length - 1];
 
       if (currentTrackIndex >= 0 && currentTrack) {
         setPlaylist((prev) =>
-          prev.map((tr, idx) =>
-            idx === currentTrackIndex
-              ? {
-                  ...tr,
-                  subtitleName: subFile.name,
-                  subtitleFormat: parsed.format,
-                  cues: parsed.cues
-                }
-              : tr
-          )
+          prev.map((tr, idx) => {
+            if (idx !== currentTrackIndex) return tr;
+            const merged = [...tr.subtitleTracks];
+            let activeId = lastImported.id;
+            for (const nextSub of parsedSubs) {
+              const existingIdx = merged.findIndex(
+                (s) =>
+                  !s.isTranslation &&
+                  s.fileName &&
+                  nextSub.fileName &&
+                  s.fileName.toLowerCase() === nextSub.fileName.toLowerCase()
+              );
+              if (existingIdx >= 0) {
+                const keptId = merged[existingIdx].id;
+                merged[existingIdx] = { ...nextSub, id: keptId };
+                if (nextSub.id === lastImported.id) activeId = keptId;
+              } else {
+                merged.push(nextSub);
+              }
+            }
+            const activeSub = merged.find((s) => s.id === activeId) ?? lastImported;
+            return {
+              ...tr,
+              subtitleName: activeSub.fileName,
+              subtitleFormat: activeSub.format,
+              cues: activeSub.cues,
+              subtitleTracks: merged,
+              activeSubtitleTrackId: activeSub.id
+            };
+          })
         );
         if (isEditing) {
-          setDraftCues(parsed.cues);
+          setDraftCues(lastImported.cues);
           setEditingIndex(0);
           setIsDirty(false);
         }
         showToast(
-          isZh
-            ? `已加载字幕：${subFile.name}（${parsed.cues.length} 句）`
-            : `Loaded subtitles: ${subFile.name} (${parsed.cues.length} lines)`
+          parsedSubs.length > 1
+            ? isZh
+              ? `已添加 ${parsedSubs.length} 份字幕，当前显示：${lastImported.label}`
+              : `Added ${parsedSubs.length} subtitle tracks, showing ${lastImported.label}`
+            : isZh
+            ? `已加载字幕：${lastImported.label}（${lastImported.cues.length} 句）`
+            : `Loaded subtitles: ${lastImported.label} (${lastImported.cues.length} lines)`
         );
       } else {
         const track: WebTrack = {
           id: nextTrackId(),
-          title: stripExt(subFile.name),
+          title: stripExt(lastImported.fileName ?? "subtitles"),
           audioName: "",
           audioUrl: "",
           hasAudioBlob: false,
-          subtitleName: subFile.name,
-          subtitleFormat: parsed.format,
-          cues: parsed.cues
+          subtitleName: lastImported.fileName,
+          subtitleFormat: lastImported.format,
+          cues: lastImported.cues,
+          subtitleTracks: parsedSubs,
+          activeSubtitleTrackId: lastImported.id
         };
         setPlaylist((prev) => {
           const next = [...prev, track];
@@ -746,14 +860,14 @@ export function AppStyleWebPlayer({
         });
         showToast(
           isZh
-            ? `已导入字幕：${subFile.name}，可继续点右上角 + 添加音频`
-            : `Loaded ${subFile.name}. Tap + at top-right to add audio.`
+            ? `已导入字幕：${lastImported.label}，可继续点右上角 + 添加音频`
+            : `Loaded ${lastImported.label}. Tap + at top-right to add audio.`
         );
       }
       return;
     }
 
-    // Audio files (single, multi, or folder) -> cache binary Blob in IndexedDB + pair same-name .lrc/.srt
+    // Audio files (single, multi, or folder) -> cache binary Blob in IndexedDB + pair matching .lrc/.srt/.vtt
     if (audioFiles.length > 0) {
       audioFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       const newTracks: WebTrack[] = [];
@@ -762,28 +876,43 @@ export function AppStyleWebPlayer({
         const id = nextTrackId();
         await putAudioBlob(id, af);
         const key = stripExt(af.name).toLowerCase();
-        const matchedSub =
-          subMap.get(key) ?? (audioFiles.length === 1 && subFiles.length === 1 ? subFiles[0] : undefined);
-        let subtitleName: string | null = null;
-        let subtitleFormat: SubtitleFormat = "lrc";
-        let cues: SubtitleCue[] = [];
-        if (matchedSub) {
-          const text = await matchedSub.text();
-          const detected = detectSubtitleFormat(matchedSub.name, text);
-          const parsed = parseSubtitles(text, detected, matchedSub.name, 0);
-          subtitleName = matchedSub.name;
-          subtitleFormat = parsed.format;
-          cues = parsed.cues;
+        const exactMatches = subMap.get(key) ?? [];
+        const prefixMatches = subFiles.filter((sf) => {
+          const base = stripExt(sf.name).toLowerCase();
+          return base !== key && base.startsWith(`${key}.`);
+        });
+        const matchedSubs =
+          exactMatches.length > 0 || prefixMatches.length > 0
+            ? [...exactMatches, ...prefixMatches]
+            : audioFiles.length === 1 && subFiles.length > 0
+            ? subFiles
+            : [];
+
+        const pairedTracks: WebSubtitleTrack[] = [];
+        for (const sf of matchedSubs) {
+          const text = await sf.text();
+          const detected = detectSubtitleFormat(sf.name, text);
+          const parsed = parseSubtitles(text, detected, sf.name, 0);
+          pairedTracks.push({
+            id: nextSubtitleTrackId(),
+            label: buildSubtitleLabel(sf.name, parsed.format),
+            fileName: sf.name,
+            format: parsed.format,
+            cues: parsed.cues
+          });
         }
+        const firstSub = pairedTracks[0] ?? null;
         newTracks.push({
           id,
           title: stripExt(af.name),
           audioName: af.name,
           audioUrl: URL.createObjectURL(af),
           hasAudioBlob: true,
-          subtitleName,
-          subtitleFormat,
-          cues
+          subtitleName: firstSub?.fileName ?? null,
+          subtitleFormat: firstSub?.format ?? "lrc",
+          cues: firstSub?.cues ?? [],
+          subtitleTracks: pairedTracks,
+          activeSubtitleTrackId: firstSub?.id ?? null
         });
       }
 
@@ -957,12 +1086,39 @@ export function AppStyleWebPlayer({
     );
   }
 
-  // Export LRC / SRT / Plain Text (.txt)
-  function downloadExport(kind: "lrc" | "srt" | "txt", cuesSource?: SubtitleCue[]) {
+  function cycleSubtitleTrack() {
+    if (currentTrackIndex < 0 || !currentTrack || currentTrack.subtitleTracks.length < 2) return;
+    const list = currentTrack.subtitleTracks;
+    const curIdx = activeSubtitleTrack
+      ? list.findIndex((s) => s.id === activeSubtitleTrack.id)
+      : 0;
+    const nextSub = list[(curIdx + 1) % list.length];
+    setPlaylist((prev) =>
+      prev.map((tr, idx) =>
+        idx === currentTrackIndex
+          ? {
+              ...tr,
+              subtitleName: nextSub.fileName,
+              subtitleFormat: nextSub.format,
+              cues: nextSub.cues,
+              activeSubtitleTrackId: nextSub.id
+            }
+          : tr
+      )
+    );
+    showToast(
+      isZh ? `已切换字幕：${nextSub.label}` : `Switched subtitle: ${nextSub.label}`
+    );
+  }
+
+  // Export LRC / SRT / VTT / Plain Text (.txt)
+  function downloadExport(kind: "lrc" | "srt" | "vtt" | "txt", cuesSource?: SubtitleCue[]) {
     const list = cuesSource ?? activeCues;
     if (list.length === 0) return;
     const content = kind === "txt" ? serializePlainText(list) : serializeSubtitles(list, kind);
-    const base = stripExt(currentTrack?.subtitleName || currentTrack?.title || "echoline");
+    const base = stripExt(
+      activeSubtitleTrack?.fileName || currentTrack?.subtitleName || currentTrack?.title || "echoline"
+    );
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -976,8 +1132,8 @@ export function AppStyleWebPlayer({
 
   // === Subtitle Edit Mode (Matching App) ===
   function enterEditMode() {
-    if (!currentTrack || currentTrack.cues.length === 0) return;
-    setDraftCues(currentTrack.cues.map((c) => ({ ...c })));
+    if (!currentTrack || activeCues.length === 0) return;
+    setDraftCues(activeCues.map((c) => ({ ...c })));
     setEditingIndex(currentSentenceIndex >= 0 ? currentSentenceIndex : 0);
     setIsDirty(false);
     setIsEditing(true);
@@ -1010,7 +1166,21 @@ export function AppStyleWebPlayer({
     if (currentTrackIndex < 0 || !currentTrack) return;
     const normalized = normalizeCuesEndTimes(draftCues, activeFormat, durationMs);
     setPlaylist((prev) =>
-      prev.map((tr, idx) => (idx === currentTrackIndex ? { ...tr, cues: normalized } : tr))
+      prev.map((tr, idx) => {
+        if (idx !== currentTrackIndex) return tr;
+        const targetSubId = tr.activeSubtitleTrackId ?? tr.subtitleTracks[0]?.id ?? null;
+        const nextSubtitleTracks =
+          targetSubId && tr.subtitleTracks.length > 0
+            ? tr.subtitleTracks.map((sub) =>
+                sub.id === targetSubId ? { ...sub, cues: normalized } : sub
+              )
+            : tr.subtitleTracks;
+        return {
+          ...tr,
+          cues: normalized,
+          subtitleTracks: nextSubtitleTracks
+        };
+      })
     );
     setIsDirty(false);
     setIsEditing(false);
@@ -1271,7 +1441,7 @@ export function AppStyleWebPlayer({
         ref={fileInputRef}
         type="file"
         multiple
-        accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.lrc,.srt"
+        accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.lrc,.srt,.vtt"
         style={{ display: "none" }}
         onChange={(e) => {
           if (e.target.files) void importFileList(e.target.files);
@@ -1291,7 +1461,8 @@ export function AppStyleWebPlayer({
       <input
         ref={subtitleOnlyInputRef}
         type="file"
-        accept=".lrc,.srt"
+        multiple
+        accept=".lrc,.srt,.vtt"
         style={{ display: "none" }}
         onChange={(e) => {
           if (e.target.files) void importFileList(e.target.files);
@@ -1389,7 +1560,11 @@ export function AppStyleWebPlayer({
                       type="button"
                       className="appIconBtn appDownloadBtn"
                       onClick={() => setShowDownloadSheet(true)}
-                      title={isZh ? "下载字幕（LRC / SRT / 文本）" : "Download subtitles (LRC / SRT / Text)"}
+                      title={
+                        isZh
+                          ? "下载字幕（LRC / SRT / VTT / 文本）"
+                          : "Download subtitles (LRC / SRT / VTT / Text)"
+                      }
                       aria-label={isZh ? "下载字幕" : "Download subtitles"}
                     >
                       <Download size={21} />
@@ -1514,7 +1689,7 @@ export function AppStyleWebPlayer({
                       }}
                       className={`appLyricLine ${isCurrent ? "isCurrent" : ""} ${
                         isTarget ? "isEditTarget" : ""
-                      } ${activeFormat === "srt" ? "isSrtCard" : ""}`}
+                      } ${isTimedRangeFormat ? "isSrtCard" : ""}`}
                       onClick={() => {
                         if (isEditing) {
                           setEditingIndex(index);
@@ -1528,12 +1703,16 @@ export function AppStyleWebPlayer({
                       }}
                     >
                       {isEditing ? (
-                        activeFormat === "srt" ? (
+                        isTimedRangeFormat ? (
                           <div className="appSrtEditBody">
                             <div className="appSrtTimeRow">
                               <input
                                 className="appInlineTs"
-                                defaultValue={formatSrtTimestamp(cue.startMs)}
+                                defaultValue={
+                                  activeFormat === "vtt"
+                                    ? formatVttTimestamp(cue.startMs)
+                                    : formatSrtTimestamp(cue.startMs)
+                                }
                                 key={`s-${cue.id}-${cue.startMs}`}
                                 onBlur={(e) =>
                                   updateDraftLineTimestamp(index, "startMs", e.target.value)
@@ -1542,7 +1721,11 @@ export function AppStyleWebPlayer({
                               <span>→</span>
                               <input
                                 className="appInlineTs"
-                                defaultValue={formatSrtTimestamp(cue.endMs)}
+                                defaultValue={
+                                  activeFormat === "vtt"
+                                    ? formatVttTimestamp(cue.endMs)
+                                    : formatSrtTimestamp(cue.endMs)
+                                }
                                 key={`e-${cue.id}-${cue.endMs}`}
                                 onBlur={(e) =>
                                   updateDraftLineTimestamp(index, "endMs", e.target.value)
@@ -1611,6 +1794,25 @@ export function AppStyleWebPlayer({
               </div>
             )}
 
+            {!isEditing && lyricsVisible && subtitleTracks.length > 1 && (
+              <button
+                type="button"
+                className="appTrackSwitchBtn"
+                onClick={cycleSubtitleTrack}
+                title={
+                  isZh
+                    ? `切换字幕（当前：${activeSubtitleTrack?.label ?? ""}）`
+                    : `Switch subtitle (current: ${activeSubtitleTrack?.label ?? ""})`
+                }
+                aria-label={isZh ? "切换字幕" : "Switch subtitle"}
+              >
+                <Layers size={16} />
+                <span>
+                  {Math.max(1, activeSubtitleIndex + 1)}/{subtitleTracks.length}
+                </span>
+              </button>
+            )}
+
             {!isEditing && !lyricsVisible && activeCues.length > 0 && (
               <div
                 className="appHiddenOverlay"
@@ -1628,7 +1830,7 @@ export function AppStyleWebPlayer({
           {/* 3. Edit-mode Stamp Bar OR Normal Action Row */}
           {isEditing ? (
             <div className="appEditBottomBar">
-              {activeFormat === "srt" ? (
+              {isTimedRangeFormat ? (
                 <div className="appSrtStampRow">
                   <button type="button" className="appSecondaryPill" onClick={stampSrtStart}>
                     {isZh ? "标记开始" : "Mark start"}
@@ -1669,6 +1871,13 @@ export function AppStyleWebPlayer({
                   onClick={() => downloadExport("srt", draftCues)}
                 >
                   <Download size={13} /> .srt
+                </button>
+                <button
+                  type="button"
+                  className="appMicroBtn"
+                  onClick={() => downloadExport("vtt", draftCues)}
+                >
+                  <Download size={13} /> .vtt
                 </button>
                 <button
                   type="button"
@@ -2135,8 +2344,8 @@ export function AppStyleWebPlayer({
                   <strong>{isZh ? "添加音频 / 字幕文件" : "Add Audio / Subtitle Files"}</strong>
                   <span>
                     {isZh
-                      ? "支持 MP3、WAV、M4A、OGG 与 .lrc / .srt 字幕文件"
-                      : "Supports MP3, WAV, M4A, OGG and .lrc / .srt files"}
+                      ? "支持 MP3、WAV、M4A、OGG 与 .lrc / .srt / .vtt 字幕文件"
+                      : "Supports MP3, WAV, M4A, OGG and .lrc / .srt / .vtt files"}
                   </span>
                 </div>
               </button>
@@ -2153,8 +2362,8 @@ export function AppStyleWebPlayer({
                   <strong>{isZh ? "添加文件夹" : "Add Folder"}</strong>
                   <span>
                     {isZh
-                      ? "自动扫描文件夹内音频并匹配同名 .lrc / .srt 字幕"
-                      : "Automatically pairs audio files with matching .lrc / .srt subtitles"}
+                      ? "自动扫描文件夹内音频并匹配同名 .lrc / .srt / .vtt 字幕"
+                      : "Automatically pairs audio files with matching .lrc / .srt / .vtt subtitles"}
                   </span>
                 </div>
               </button>
@@ -2221,6 +2430,21 @@ export function AppStyleWebPlayer({
               <button
                 type="button"
                 className="appSheetItem"
+                onClick={() => downloadExport("vtt")}
+              >
+                <Download size={20} />
+                <div>
+                  <strong>{isZh ? "下载 VTT 字幕 (.vtt)" : "Download VTT (.vtt)"}</strong>
+                  <span>
+                    {isZh
+                      ? "标准 WebVTT 网页视频字幕格式 HH:MM:SS.mmm"
+                      : "Standard WebVTT subtitle format with start & end timestamps"}
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                className="appSheetItem"
                 onClick={() => downloadExport("txt")}
               >
                 <FileText size={20} />
@@ -2258,17 +2482,37 @@ export function AppStyleWebPlayer({
           onClose={() => setShowAiModal(false)}
           onGenerated={(cues, summary) => {
             const generatedName = `${stripExt(currentTrack.audioName || currentTrack.title)}.srt`;
+            const generatedSubId = nextSubtitleTrackId();
             setPlaylist((prev) =>
-              prev.map((track, idx) =>
-                idx === currentTrackIndex
-                  ? {
-                      ...track,
-                      cues,
-                      subtitleFormat: "srt",
-                      subtitleName: generatedName
-                    }
-                  : track
-              )
+              prev.map((track, idx) => {
+                if (idx !== currentTrackIndex) return track;
+                const newSub: WebSubtitleTrack = {
+                  id: generatedSubId,
+                  label: generatedName,
+                  fileName: generatedName,
+                  format: "srt",
+                  cues
+                };
+                const existingIdx = track.subtitleTracks.findIndex(
+                  (s) => !s.isTranslation && s.fileName === generatedName
+                );
+                const merged = [...track.subtitleTracks];
+                let activeId = generatedSubId;
+                if (existingIdx >= 0) {
+                  activeId = merged[existingIdx].id;
+                  merged[existingIdx] = { ...newSub, id: activeId };
+                } else {
+                  merged.push(newSub);
+                }
+                return {
+                  ...track,
+                  cues,
+                  subtitleFormat: "srt",
+                  subtitleName: generatedName,
+                  subtitleTracks: merged,
+                  activeSubtitleTrackId: activeId
+                };
+              })
             );
             setLyricsVisible(true);
             showToast(summary);

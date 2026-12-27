@@ -68,15 +68,15 @@ Then open **http://localhost:3000** in your browser.
 
 ## Key Features
 
-- **100% Local & Private Media Playback**: Supports `MP3`, `M4A`, `WAV`, `AAC`, `FLAC`, `OGG` paired with `.lrc` and multi-line `.srt` subtitles. Audio and subtitles never leave your browser and are cached locally in IndexedDB for instant session resume.
-- **Drag & Drop + Folder Auto-Matching**: Drop individual files or import an entire folder to automatically pair audio tracks with same-name `.lrc` or `.srt` files.
+- **100% Local & Private Media Playback**: Supports `MP3`, `M4A`, `WAV`, `AAC`, `FLAC`, `OGG` paired with `.lrc`, `.srt`, and `.vtt` (WebVTT) subtitles. Audio and subtitles never leave your browser and are cached locally in IndexedDB for instant session resume.
+- **Drag & Drop + Folder Auto-Matching + Multi-Subtitle Switching**: Drop individual files or import an entire folder to automatically pair audio tracks with `.lrc`, `.srt`, or `.vtt` subtitles—attach multiple subtitle files to one audio and switch tracks anytime with the right-side translucent switcher.
 - **Click-to-Seek & Sentence Looping (`1–5×` + Custom)**:
   - Tap any subtitle line to seek immediately to that sentence.
   - Tap the sentence loop icon to cycle `1× → 2× → 3× → 4× → 5× → Off`.
   - Long-press (or right-click) the loop button to customize repeat counts (`1–99`) and pause intervals (`0–30s`) for shadowing out loud.
 - **Live Subtitle & Timestamp Editor**:
-  - Edit subtitle text inline and re-sync drifted LRC/SRT timestamps while listening.
-  - Export updated subtitles as `.lrc`, `.srt`, or clean plain text `.txt`.
+  - Edit subtitle text inline and re-sync drifted LRC/SRT/VTT timestamps while listening.
+  - Export updated subtitles as `.lrc`, `.srt`, `.vtt`, or clean plain text `.txt`.
 - **Click-to-Translate & Pronunciation Popover**:
   - Select any word or phrase inside subtitles to translate into your browser's language with studio audio pronunciation and local disk + browser caching (runs directly via your own local Next.js server—zero dependency on EchoLine's cloud).
 - **AI Subtitle Generation (Browser Offline Whisper + Compatible AI APIs)**:

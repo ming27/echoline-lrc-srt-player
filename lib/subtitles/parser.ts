@@ -1,4 +1,4 @@
-export type SubtitleFormat = "lrc" | "srt";
+export type SubtitleFormat = "lrc" | "srt" | "vtt";
 
 export interface SubtitleCue {
   id: string;
@@ -10,6 +10,8 @@ export interface SubtitleCue {
 const LRC_TIMESTAMP_REGEX = /\[(\d{1,3}):([0-5]?\d)(?:[.:](\d{1,3}))?\]/g;
 const SRT_TIMING_REGEX =
   /^(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})(.*)$/;
+const VTT_TIMING_REGEX =
+  /^(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{2}):(\d{2})[.,](\d{1,3})(.*)$/;
 
 let nextCueUid = 1;
 export function createCueId(): string {
@@ -19,11 +21,15 @@ export function createCueId(): string {
 
 export function detectSubtitleFormat(filename: string, content: string): SubtitleFormat {
   const lower = filename.trim().toLowerCase();
+  if (lower.endsWith(".vtt")) return "vtt";
   if (lower.endsWith(".srt")) return "srt";
   if (lower.endsWith(".lrc")) return "lrc";
   const normalized = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (/^\s*WEBVTT(?:\s|$)/.test(normalized)) return "vtt";
   for (const line of normalized.split("\n")) {
-    if (SRT_TIMING_REGEX.test(line.trim())) return "srt";
+    const trimmed = line.trim();
+    if (SRT_TIMING_REGEX.test(trimmed)) return "srt";
+    if (VTT_TIMING_REGEX.test(trimmed)) return "vtt";
   }
   return "lrc";
 }
@@ -92,6 +98,54 @@ export function parseSrt(content: string): SubtitleCue[] {
   }));
 }
 
+export function parseVtt(content: string): SubtitleCue[] {
+  const normalized = content
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n");
+  const blocks = normalized.split(/\n[ \t]*\n+/);
+  const entries: Array<{ startMs: number; endMs: number; text: string; order: number }> = [];
+
+  for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+    const rawBlock = blocks[blockIndex].trim();
+    if (
+      !rawBlock ||
+      rawBlock.startsWith("WEBVTT") ||
+      rawBlock.startsWith("NOTE") ||
+      rawBlock.startsWith("STYLE") ||
+      rawBlock.startsWith("REGION")
+    ) {
+      continue;
+    }
+    const lines = blocks[blockIndex].split("\n");
+    const timingIndex = lines.findIndex((line) => VTT_TIMING_REGEX.test(line.trim()));
+    if (timingIndex < 0) continue;
+    const match = lines[timingIndex].trim().match(VTT_TIMING_REGEX);
+    if (!match) continue;
+
+    const startMs = parseSrtDuration(match[1] ?? "0", match[2], match[3], match[4]);
+    const endMs = parseSrtDuration(match[5] ?? "0", match[6], match[7], match[8]);
+    if (startMs == null || endMs == null || endMs <= startMs) continue;
+
+    const text = lines
+      .slice(timingIndex + 1)
+      .join("\n")
+      .replace(/<\/?(?:c|i|b|u|v|lang|ruby|rt)(?:\.[^>\s]+)?[^>]*>/g, "")
+      .replace(/\n+$/, "");
+
+    entries.push({ startMs, endMs, text, order: blockIndex });
+  }
+
+  entries.sort((a, b) => a.startMs - b.startMs || a.order - b.order);
+
+  return entries.map((entry) => ({
+    id: createCueId(),
+    startMs: entry.startMs,
+    endMs: entry.endMs,
+    text: entry.text
+  }));
+}
+
 export function parseLrc(content: string, audioDurationMs = 0): SubtitleCue[] {
   const normalized = content.replace(/^\uFEFF/, "");
   const rawLines = normalized.split(/\r?\n/);
@@ -140,7 +194,12 @@ export function parseSubtitles(
   audioDurationMs = 0
 ): { format: SubtitleFormat; cues: SubtitleCue[] } {
   const format = preferredFormat ?? detectSubtitleFormat(filename, content);
-  const cues = format === "srt" ? parseSrt(content) : parseLrc(content, audioDurationMs);
+  const cues =
+    format === "vtt"
+      ? parseVtt(content)
+      : format === "srt"
+      ? parseSrt(content)
+      : parseLrc(content, audioDurationMs);
   return { format, cues };
 }
 
@@ -159,6 +218,10 @@ export function formatSrtTimestamp(ms: number): string {
   const seconds = String(Math.floor((safe % 60000) / 1000)).padStart(2, "0");
   const millis = String(safe % 1000).padStart(3, "0");
   return `${hours}:${minutes}:${seconds},${millis}`;
+}
+
+export function formatVttTimestamp(ms: number): string {
+  return formatSrtTimestamp(ms).replace(",", ".");
 }
 
 export function formatDisplayTime(ms: number, includeHours = false): string {
@@ -232,7 +295,23 @@ export function serializeSrt(cues: SubtitleCue[]): string {
   );
 }
 
+export function serializeVtt(cues: SubtitleCue[]): string {
+  const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
+  if (sorted.length === 0) return "";
+  const body = sorted
+    .map((cue, index) => {
+      const startMs = Math.max(0, Math.round(cue.startMs));
+      const nextStart = index < sorted.length - 1 ? sorted[index + 1].startMs : startMs + 3000;
+      const rawEnd = cue.endMs > startMs ? cue.endMs : Math.max(nextStart, startMs + 1500);
+      const endMs = Math.max(startMs + 200, Math.round(rawEnd));
+      return `${formatVttTimestamp(startMs)} --> ${formatVttTimestamp(endMs)}\n${cue.text}`;
+    })
+    .join("\n\n");
+  return `WEBVTT\n\n${body}\n`;
+}
+
 export function serializeSubtitles(cues: SubtitleCue[], format: SubtitleFormat): string {
+  if (format === "vtt") return serializeVtt(cues);
   return format === "srt" ? serializeSrt(cues) : serializeLrc(cues);
 }
 
@@ -262,7 +341,7 @@ export function normalizeCuesEndTimes(
   audioDurationMs = 0
 ): SubtitleCue[] {
   const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
-  if (format === "srt") {
+  if (format === "srt" || format === "vtt") {
     return sorted.map((cue) => ({
       ...cue,
       endMs: cue.endMs > cue.startMs ? cue.endMs : cue.startMs + 2000
@@ -288,7 +367,7 @@ export function findActiveCueIndex(
   format: SubtitleFormat
 ): number {
   if (cues.length === 0) return -1;
-  if (format === "srt") {
+  if (format === "srt" || format === "vtt") {
     for (let i = 0; i < cues.length; i += 1) {
       if (currentMs >= cues[i].startMs && currentMs < cues[i].endMs) {
         return i;
