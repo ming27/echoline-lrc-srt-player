@@ -766,7 +766,35 @@ export function AppStyleWebPlayer({
     if (files.length === 0) return;
 
     const audioFiles = files.filter((f) => AUDIO_EXT_RE.test(f.name) || f.type.startsWith("audio/"));
-    const subFiles = files.filter((f) => SUB_EXT_RE.test(f.name));
+    const subFiles: File[] = [];
+    for (const f of files) {
+      if (AUDIO_EXT_RE.test(f.name) || f.type.startsWith("audio/")) continue;
+      if (SUB_EXT_RE.test(f.name) || /\.(lrc|srt|vtt)\.txt$/i.test(f.name)) {
+        subFiles.push(f);
+        continue;
+      }
+      if (/\.txt$/i.test(f.name) || !f.name.includes(".")) {
+        try {
+          const sample = await f.text();
+          const detected = detectSubtitleFormat(f.name, sample);
+          const parsed = parseSubtitles(sample, detected, f.name, durationMs);
+          if (parsed.cues.length > 0) {
+            subFiles.push(f);
+          }
+        } catch {
+          // ignore non-text files
+        }
+      }
+    }
+
+    if (audioFiles.length === 0 && subFiles.length === 0) {
+      showToast(
+        isZh
+          ? "未识别到支持的音频或字幕文件（支持 MP3/WAV/M4A 与 LRC/SRT/VTT）"
+          : "No supported audio or subtitle files found (MP3/WAV/M4A, LRC/SRT/VTT)"
+      );
+      return;
+    }
 
     const subMap = new Map<string, File[]>();
     for (const sf of subFiles) {
@@ -1436,12 +1464,11 @@ export function AppStyleWebPlayer({
         </div>
       </nav>
 
-      {/* Hidden inputs (Audio + Subtitles, Folder, Subtitle-only) — NO video extraction */}
+      {/* Hidden inputs (Audio + Subtitles, Folder, Subtitle-only) — omit accept so iOS/Android don't grey out .lrc/.srt/.vtt */}
       <input
         ref={fileInputRef}
         type="file"
         multiple
-        accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.lrc,.srt,.vtt"
         style={{ display: "none" }}
         onChange={(e) => {
           if (e.target.files) void importFileList(e.target.files);
@@ -1462,7 +1489,6 @@ export function AppStyleWebPlayer({
         ref={subtitleOnlyInputRef}
         type="file"
         multiple
-        accept=".lrc,.srt,.vtt"
         style={{ display: "none" }}
         onChange={(e) => {
           if (e.target.files) void importFileList(e.target.files);
