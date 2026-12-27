@@ -193,8 +193,10 @@ export function AppStyleWebPlayer({
   const [loopRemaining, setLoopRemaining] = useState<number>(0);
   const [loopIntervalSec, setLoopIntervalSec] = useState<number>(1);
   const [loopTargetId, setLoopTargetId] = useState<string>("");
+  const [loopKeepAcrossSentences, setLoopKeepAcrossSentences] = useState<boolean>(false);
   const [loopDraftCount, setLoopDraftCount] = useState<string>("1");
   const [loopDraftInterval, setLoopDraftInterval] = useState<string>("1");
+  const [loopDraftKeep, setLoopDraftKeep] = useState<boolean>(false);
   const loopPauseTimerRef = useRef<number | null>(null);
   const loopWaitingRef = useRef<boolean>(false);
   const longPressTimerRef = useRef<number | null>(null);
@@ -362,6 +364,7 @@ export function AppStyleWebPlayer({
         setPlayMode(cached.playMode || "sequential");
         setLoopCount(cached.loopCount || 1);
         setLoopIntervalSec(cached.loopIntervalSec ?? 1);
+        setLoopKeepAcrossSentences(cached.loopKeepAcrossSentences ?? false);
         setLyricsVisible(cached.lyricsVisible ?? true);
         if (cached.positionMs > 0) {
           setPositionMs(cached.positionMs);
@@ -398,6 +401,7 @@ export function AppStyleWebPlayer({
       playMode,
       loopCount,
       loopIntervalSec,
+      loopKeepAcrossSentences,
       lyricsVisible
     });
   };
@@ -405,7 +409,17 @@ export function AppStyleWebPlayer({
   useEffect(() => {
     if (!cacheHydrated) return;
     persistSessionSnapshot();
-  }, [cacheHydrated, playlist, currentTrackIndex, rate, playMode, loopCount, loopIntervalSec, lyricsVisible]);
+  }, [
+    cacheHydrated,
+    playlist,
+    currentTrackIndex,
+    rate,
+    playMode,
+    loopCount,
+    loopIntervalSec,
+    loopKeepAcrossSentences,
+    lyricsVisible
+  ]);
 
   // Save latest position before leaving page / switching tabs
   useEffect(() => {
@@ -626,12 +640,13 @@ export function AppStyleWebPlayer({
               resolvedIdx >= 0 && resolvedIdx + 1 < activeCues.length
                 ? activeCues[resolvedIdx + 1]
                 : null;
-            if (nextCue) {
+            if (nextCue && loopKeepAcrossSentences) {
               setLoopTargetId(nextCue.id);
               setLoopRemaining(loopCount);
             } else {
               setLoopEnabled(false);
               setLoopRemaining(0);
+              setLoopTargetId("");
             }
           }
         }
@@ -715,6 +730,7 @@ export function AppStyleWebPlayer({
     loopRemaining,
     loopTargetId,
     loopIntervalSec,
+    loopKeepAcrossSentences,
     activeCues,
     currentSentenceIndex,
     currentTrackIndex,
@@ -1080,6 +1096,7 @@ export function AppStyleWebPlayer({
   function openLoopSettingsDialog() {
     setLoopDraftCount(String(loopCount));
     setLoopDraftInterval(String(loopIntervalSec));
+    setLoopDraftKeep(loopKeepAcrossSentences);
     setShowLoopDialog(true);
   }
 
@@ -2629,6 +2646,16 @@ export function AppStyleWebPlayer({
                 onChange={(e) => setLoopDraftInterval(e.target.value)}
               />
             </label>
+            <label className="appDialogCheckbox">
+              <input
+                type="checkbox"
+                checked={loopDraftKeep}
+                onChange={(e) => setLoopDraftKeep(e.target.checked)}
+              />
+              <span>
+                {isZh ? "下一句保留循环次数" : "Keep repeat count for next sentence"}
+              </span>
+            </label>
             <div className="appDialogActions">
               <button
                 type="button"
@@ -2647,6 +2674,7 @@ export function AppStyleWebPlayer({
                   setLoopCount(c);
                   setLoopRemaining(c);
                   setLoopIntervalSec(iv);
+                  setLoopKeepAcrossSentences(loopDraftKeep);
                   setLoopEnabled(true);
                   const target = currentSentence ?? activeCues[0];
                   if (target) setLoopTargetId(target.id);

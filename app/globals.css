@@ -2068,6 +2068,24 @@ button.secondaryButton {
   font: inherit;
 }
 
+.appDialogCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: #e2e8f0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.appDialogCheckbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #1688ff;
+  cursor: pointer;
+}
+
 .appDialogActions {
   display: flex;
   flex-wrap: wrap;

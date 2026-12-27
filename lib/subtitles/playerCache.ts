@@ -31,6 +31,7 @@ export interface CachedPlayerSession {
   playMode: CachedPlayMode;
   loopCount: number;
   loopIntervalSec: number;
+  loopKeepAcrossSentences?: boolean;
   lyricsVisible: boolean;
 }
 
