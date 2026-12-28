@@ -21,6 +21,8 @@ English | [简体中文](./README_zh.md)
 | [**Free Online LRC Player**](https://echoline.ming27.com/lrc-player) | Play local MP3/M4A audio with synced `.lrc` lyrics, sentence A-B loop, and speed control |
 | [**Free Online SRT Editor**](https://echoline.ming27.com/srt-editor) | Edit `.srt` cue text and start/end timings while listening to audio, then export standard SubRip `.srt` |
 | [**Free Online SRT Audio Player**](https://echoline.ming27.com/srt-player) | Pair local audio directly with `.srt` subtitles for podcast shadowing and blind listening |
+| [**Free Online VTT Audio Player**](https://echoline.ming27.com/vtt-player) | Play local MP3/M4A audio with synced WebVTT (`.vtt`) captions & multi-subtitle track switching |
+| [**Free Online VTT Editor**](https://echoline.ming27.com/vtt-editor) | Edit WebVTT (`.vtt`) cue text and `HH:MM:SS.mmm` timestamps locally while listening |
 | [**LRC to SRT Converter Online**](https://echoline.ming27.com/lrc-to-srt) | Instant browser-local `.lrc` → `.srt` conversion with millisecond timing shift (zero upload) |
 | [**SRT to LRC Converter Online**](https://echoline.ming27.com/srt-to-lrc) | Instant browser-local `.srt` → `[mm:ss.xx]` `.lrc` conversion for music & language players |
 | [**Bilingual Subtitle Translator**](https://echoline.ming27.com/subtitle-translator) | Interactive SRT & LRC translation with tap-to-lookup vocabulary and bilingual playback |
