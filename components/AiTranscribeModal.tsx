@@ -516,7 +516,11 @@ export function AiTranscribeModal({
                 : "This model cannot handle complex speech or longer audio. Use the EchoLine App for more accurate recognition of up to 4 hours of audio."}
               <div className="aiAppPromoLinks">
                 <a
-                  href="https://apps.apple.com/app/id6829430618"
+                  href={
+                    isZh
+                      ? "https://apps.apple.com/cn/app/id6829430618"
+                      : "https://apps.apple.com/us/app/id6829430618"
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                 >
