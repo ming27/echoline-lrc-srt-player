@@ -13,6 +13,10 @@
 - **官方网站**: https://echoline.ming27.com/
 - **原生客户端（内置离线 Whisper AI 生成字幕）**: [App Store（iOS / macOS）](https://apps.apple.com/cn/app/id6829430618) · [Google Play（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
+### 演示视频
+
+https://github.com/user-attachments/assets/aed9e955-8bc5-4149-a4c5-12a6eaf7fad7
+
 ![EchoLine 回声笺播放器预览](https://echoline.ming27.com/assets/hero-player.png)
 
 ### 免费在线 LRC / SRT 字幕工具箱（免安装、纯本地运行）

@@ -13,6 +13,10 @@ English | [简体中文](./README_zh.md)
 - **Official Website**: https://echoline.ming27.com/
 - **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad / Mac)](https://apps.apple.com/us/app/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
+### Demo Video
+
+https://github.com/user-attachments/assets/3da9b227-f84b-4f0f-a8d0-edf26de1f431
+
 ![EchoLine Web Player Preview](https://echoline.ming27.com/assets/hero-player-en.png)
 
 ### Free Online LRC & SRT Subtitle Tools (No Install, 100% Local)
