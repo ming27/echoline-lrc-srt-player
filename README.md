@@ -29,6 +29,8 @@ https://github.com/user-attachments/assets/3da9b227-f84b-4f0f-a8d0-edf26de1f431
 | [**Free Online SRT Audio Player**](https://echoline.ming27.com/srt-player) | Pair local audio directly with `.srt` subtitles for podcast shadowing and blind listening |
 | [**Free Online VTT Audio Player**](https://echoline.ming27.com/vtt-player) | Play local MP3/M4A audio with synced WebVTT (`.vtt`) captions & multi-subtitle track switching |
 | [**Free Online VTT Editor**](https://echoline.ming27.com/vtt-editor) | Edit WebVTT (`.vtt`) cue text and `HH:MM:SS.mmm` timestamps locally while listening |
+| [**Offline Audio to SRT Generator**](https://echoline.ming27.com/audio-to-srt) | Convert local MP3/M4A/WAV podcasts to `.srt` subtitles offline with Whisper AI (zero upload) |
+| [**Offline Audio to LRC Generator**](https://echoline.ming27.com/audio-to-lrc) | Generate synced `[mm:ss.xxx]` `.lrc` lyrics and transcripts from local audio offline |
 | [**LRC to SRT Converter Online**](https://echoline.ming27.com/lrc-to-srt) | Instant browser-local `.lrc` → `.srt` conversion with millisecond timing shift (zero upload) |
 | [**SRT to LRC Converter Online**](https://echoline.ming27.com/srt-to-lrc) | Instant browser-local `.srt` → `[mm:ss.xx]` `.lrc` conversion for music & language players |
 | [**Bilingual Subtitle Translator**](https://echoline.ming27.com/subtitle-translator) | Interactive SRT & LRC translation with tap-to-lookup vocabulary and bilingual playback |

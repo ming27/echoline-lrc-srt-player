@@ -29,6 +29,8 @@ https://github.com/user-attachments/assets/aed9e955-8bc5-4149-a4c5-12a6eaf7fad7
 | [**在线 SRT 音频播放器 (Online SRT Player)**](https://echoline.ming27.com/srt-player) | 无需转视频，直接给本地播客/音频挂载 `.srt` 字幕进行盲听与影子跟读 |
 | [**在线 VTT 音频播放器 (Online VTT Player)**](https://echoline.ming27.com/vtt-player) | 本地音频挂载 WebVTT (`.vtt`) 字幕同步播放，支持多字幕轨道一键切换 |
 | [**在线 VTT 编辑器 (Online VTT Editor)**](https://echoline.ming27.com/vtt-editor) | 边听边改 WebVTT (`.vtt`) 字幕文案与 `HH:MM:SS.mmm` 时间轴 |
+| [**离线音频转 SRT (Audio to SRT)**](https://echoline.ming27.com/audio-to-srt) | 本地离线 Whisper AI 将 MP3/M4A 播客直接转为标准 `.srt` 字幕（不上传文件） |
+| [**离线音频转 LRC (Audio to LRC)**](https://echoline.ming27.com/audio-to-lrc) | 本地离线将音频生成同步 `[mm:ss.xxx]` `.lrc` 歌词与精听字幕 |
 | [**LRC 转 SRT 在线转换器 (LRC to SRT)**](https://echoline.ming27.com/lrc-to-srt) | 纯浏览器本地 `.lrc` 转 `.srt`，支持毫秒偏移调整，文件不上传服务器 |
 | [**SRT 转 LRC 在线转换器 (SRT to LRC)**](https://echoline.ming27.com/srt-to-lrc) | 将影视/播客 `.srt` 字幕秒转为音乐播放器与精听 App 兼容的 `.lrc` |
 | [**在线双语字幕翻译 (Subtitle Translator)**](https://echoline.ming27.com/subtitle-translator) | 支持 SRT / LRC 字幕划词查词、发音与双语对照精听 |
