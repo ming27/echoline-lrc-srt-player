@@ -10,16 +10,20 @@ import {
   EyeOff,
   FastForward,
   FileAudio,
+  FileCheck2,
   FileText,
   FolderOpen,
+  Languages,
   Layers,
   ListMusic,
+  Loader2,
   Pause,
   Pencil,
   Play,
   Plus,
   Repeat,
   Rewind,
+  RotateCcw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -53,12 +57,20 @@ import {
   type CachedPlayMode,
   type WebSubtitleTrack
 } from "@/lib/subtitles/playerCache";
-import { cleanSelectedText } from "@/lib/translate/lang";
+import { cleanSelectedText, type TargetLang } from "@/lib/translate/lang";
 import {
   SubtitleTranslatePopover,
   type TranslateSelectionAnchor
 } from "@/components/SubtitleTranslatePopover";
-import { AiTranscribeModal } from "@/components/AiTranscribeModal";
+import { AiWhisperModal } from "@/components/AiWhisperModal";
+import { FullSubtitleTranslateModal } from "@/components/FullSubtitleTranslateModal";
+import {
+  transcribeWithTinyAsr,
+  type WebAsrEngine
+} from "@/lib/ai/browserTinyAsr";
+import { transcribeWithWhisperBase } from "@/lib/ai/browserWhisper";
+import { alignSubtitlesWithWhisper } from "@/lib/ai/subtitleTextAligner";
+import type { ReactNode } from "react";
 
 type SiteLang = "zh" | "en";
 
@@ -78,6 +90,10 @@ interface WebTrack {
 const RATES = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] as const;
 const AUDIO_EXT_RE = /\.(mp3|wav|m4a|aac|ogg|flac|opus|webm)$/i;
 const SUB_EXT_RE = /\.(lrc|srt|vtt)$/i;
+const FREE_TRIAL_STORAGE_KEY = "echoline_free_trial_v1";
+const FREE_AI_TRIAL_LIMIT = 10;
+const FREE_EXPORT_TRIAL_LIMIT = 3;
+const FREE_AI_MAX_DURATION_MS = 3 * 60 * 1000;
 
 let subtitleTrackUid = Date.now();
 function nextSubtitleTrackId(): string {
@@ -99,6 +115,12 @@ function resolveActiveSubtitleTrack(track: WebTrack | null): WebSubtitleTrack | 
     if (found) return found;
   }
   return track.subtitleTracks[0] ?? null;
+}
+
+function getLangDisplayLabel(targetLang: TargetLang, isZh: boolean): string {
+  if (targetLang === "zh") return isZh ? "中文" : "Chinese";
+  if (targetLang === "ja") return isZh ? "日语" : "Japanese";
+  return isZh ? "英文" : "English";
 }
 
 const PLAYER_TITLE_ZH = "EchoLine Web LRC / SRT 字幕播放器 – 免费本地音频同步、微调与导出";
@@ -140,10 +162,26 @@ function formatRateLabel(rate: number): string {
 
 export function AppStyleWebPlayer({
   initialLang = "zh",
-  autoDetectBrowserLang = false
+  autoDetectBrowserLang = false,
+  proOnly = false,
+  allowAiAndExport = true,
+  heroTag,
+  heroTitle,
+  heroLead,
+  preserveDocumentTitle = false,
+  skipDefaultJsonLd = false,
+  extraSeoSection
 }: {
   initialLang?: SiteLang;
   autoDetectBrowserLang?: boolean;
+  proOnly?: boolean;
+  allowAiAndExport?: boolean;
+  heroTag?: string;
+  heroTitle?: string;
+  heroLead?: string;
+  preserveDocumentTitle?: boolean;
+  skipDefaultJsonLd?: boolean;
+  extraSeoSection?: ReactNode;
 }) {
   const [lang, setLang] = useState<SiteLang>(initialLang);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -174,6 +212,17 @@ export function AppStyleWebPlayer({
   const [showImportSheet, setShowImportSheet] = useState<boolean>(false);
   const [showDownloadSheet, setShowDownloadSheet] = useState<boolean>(false);
   const [showAiModal, setShowAiModal] = useState<boolean>(false);
+  const [showFullTranslateModal, setShowFullTranslateModal] = useState<boolean>(false);
+  const [proUpgradeFeature, setProUpgradeFeature] = useState<
+    "ai" | "aiDuration" | "export" | null
+  >(null);
+  const [freeTrialUsage, setFreeTrialUsage] = useState<{ aiUsed: number; exportUsed: number }>({
+    aiUsed: 0,
+    exportUsed: 0
+  });
+  const [aiModalMode, setAiModalMode] = useState<"generate" | "align">("generate");
+  const [showAiMenu, setShowAiMenu] = useState<boolean>(false);
+  const aiMenuRef = useRef<HTMLDivElement | null>(null);
   const [showSpeedMenu, setShowSpeedMenu] = useState<boolean>(false);
   const [showLoopDialog, setShowLoopDialog] = useState<boolean>(false);
   const [showSaveDialog, setShowSaveDialog] = useState<boolean>(false);
@@ -209,10 +258,36 @@ export function AppStyleWebPlayer({
   const [isDirty, setIsDirty] = useState<boolean>(false);
   const [toast, setToast] = useState<string>("");
 
+  // Live streaming ASR state (matches App: modal closes immediately, original cues preserved for rollback,
+  // progress bar + line-by-line char-by-char typewriter shown in subtitle area)
+  const [liveTranscription, setLiveTranscription] = useState<{
+    trackId: string;
+    mode: "generate" | "align";
+    engine: WebAsrEngine;
+    stage: "decoding" | "loading" | "transcribing";
+    percent: number;
+    cues: SubtitleCue[];
+  } | null>(null);
+  const [liveCompletedLines, setLiveCompletedLines] = useState<number>(0);
+  const [liveVisibleChars, setLiveVisibleChars] = useState<number>(0);
+  const liveAbortRef = useRef<AbortController | null>(null);
+  const liveScrollRef = useRef<HTMLDivElement | null>(null);
+
   const currentTrack =
     currentTrackIndex >= 0 && currentTrackIndex < playlist.length
       ? playlist[currentTrackIndex]
       : null;
+
+  useEffect(() => {
+    if (!showAiMenu) return;
+    const onPointerDown = (evt: MouseEvent) => {
+      if (aiMenuRef.current && !aiMenuRef.current.contains(evt.target as Node)) {
+        setShowAiMenu(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [showAiMenu]);
 
   const activeSubtitleTrack = useMemo(
     () => resolveActiveSubtitleTrack(currentTrack),
@@ -228,6 +303,10 @@ export function AppStyleWebPlayer({
   const activeFormat: SubtitleFormat =
     activeSubtitleTrack?.format ?? currentTrack?.subtitleFormat ?? "lrc";
   const isTimedRangeFormat = activeFormat === "srt" || activeFormat === "vtt";
+  const originalSubtitleTrack = useMemo(
+    () => subtitleTracks.find((s) => !s.isTranslation) ?? subtitleTracks[0] ?? null,
+    [subtitleTracks]
+  );
 
   const currentSentenceIndex = useMemo(
     () => findActiveCueIndex(activeCues, positionMs, activeFormat),
@@ -246,12 +325,78 @@ export function AppStyleWebPlayer({
     }, 2400);
   };
 
+  useEffect(() => {
+    if (allowAiAndExport) return;
+    try {
+      const raw = window.localStorage.getItem(FREE_TRIAL_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { aiUsed?: unknown; exportUsed?: unknown };
+        setFreeTrialUsage({
+          aiUsed: typeof parsed.aiUsed === "number" && parsed.aiUsed > 0 ? parsed.aiUsed : 0,
+          exportUsed:
+            typeof parsed.exportUsed === "number" && parsed.exportUsed > 0 ? parsed.exportUsed : 0
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }, [allowAiAndExport]);
+
+  const aiTrialRemaining = Math.max(0, FREE_AI_TRIAL_LIMIT - freeTrialUsage.aiUsed);
+  const exportTrialRemaining = Math.max(0, FREE_EXPORT_TRIAL_LIMIT - freeTrialUsage.exportUsed);
+
+  function consumeFreeTrial(kind: "ai" | "export"): number {
+    if (allowAiAndExport) return Number.POSITIVE_INFINITY;
+    let remainingAfter = 0;
+    setFreeTrialUsage((prev) => {
+      const next =
+        kind === "ai"
+          ? { ...prev, aiUsed: prev.aiUsed + 1 }
+          : { ...prev, exportUsed: prev.exportUsed + 1 };
+      remainingAfter =
+        kind === "ai"
+          ? Math.max(0, FREE_AI_TRIAL_LIMIT - next.aiUsed)
+          : Math.max(0, FREE_EXPORT_TRIAL_LIMIT - next.exportUsed);
+      try {
+        window.localStorage.setItem(FREE_TRIAL_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    return remainingAfter;
+  }
+
+  function guardAiWhisperOpen(): boolean {
+    if (allowAiAndExport) return true;
+    if (aiTrialRemaining <= 0) {
+      setProUpgradeFeature("ai");
+      return false;
+    }
+    if (durationMs > FREE_AI_MAX_DURATION_MS) {
+      setProUpgradeFeature("aiDuration");
+      return false;
+    }
+    return true;
+  }
+
+  function guardFullTranslateOpen(): boolean {
+    if (allowAiAndExport) return true;
+    if (aiTrialRemaining <= 0) {
+      setProUpgradeFeature("ai");
+      return false;
+    }
+    return true;
+  }
+
   // Keep URL language authoritative on /web-player vs /en/web-player;
   // on self-hosted root `/`, respect saved preference or browser language.
   useEffect(() => {
     if (autoDetectBrowserLang) {
       try {
-        const saved = window.localStorage.getItem("echoline_site_lang");
+        const saved =
+          window.localStorage.getItem("echoline_manual_lang") ||
+          window.localStorage.getItem("echoline_site_lang");
         if (saved === "zh" || saved === "en") {
           setLang(saved);
           return;
@@ -264,28 +409,22 @@ export function AppStyleWebPlayer({
       return;
     }
     setLang(initialLang);
-    try {
-      window.localStorage.setItem("echoline_site_lang", initialLang);
-    } catch {
-      // ignore
-    }
   }, [initialLang, autoDetectBrowserLang]);
 
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-    document.title = lang === "zh" ? PLAYER_TITLE_ZH : PLAYER_TITLE_EN;
-  }, [lang]);
+    if (!preserveDocumentTitle) {
+      document.title = lang === "zh" ? PLAYER_TITLE_ZH : PLAYER_TITLE_EN;
+    }
+  }, [lang, preserveDocumentTitle]);
 
   function toggleLang() {
     const next: SiteLang = lang === "zh" ? "en" : "zh";
     try {
-      window.localStorage.setItem("echoline_site_lang", next);
+      window.localStorage.setItem("echoline_manual_lang", next);
+      window.localStorage.removeItem("echoline_site_lang");
     } catch {
       // ignore
-    }
-    if (autoDetectBrowserLang) {
-      setLang(next);
-      return;
     }
     const targetPath = next === "en" ? "/en/web-player" : "/web-player";
     if (window.location.pathname !== targetPath) {
@@ -458,8 +597,243 @@ export function AppStyleWebPlayer({
       if (loopPauseTimerRef.current) window.clearTimeout(loopPauseTimerRef.current);
       if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
       if (translateDebounceRef.current) window.clearTimeout(translateDebounceRef.current);
+      liveAbortRef.current?.abort();
     };
   }, []);
+
+  // Typewriter progression for live streaming subtitles (line-by-line + char-by-char)
+  useEffect(() => {
+    if (!liveTranscription || liveTranscription.cues.length === 0) return;
+    const total = liveTranscription.cues.length;
+    if (liveCompletedLines >= total) return;
+
+    const currentText = liveTranscription.cues[liveCompletedLines]?.text ?? "";
+    const backlog = total - liveCompletedLines;
+    const stepChars = backlog > 4 ? 4 : backlog > 2 ? 2 : 1;
+
+    const timer = window.setTimeout(() => {
+      if (liveVisibleChars + stepChars >= currentText.length) {
+        setLiveCompletedLines((n) => n + 1);
+        setLiveVisibleChars(0);
+      } else {
+        setLiveVisibleChars((c) => c + stepChars);
+      }
+    }, 26);
+
+    return () => window.clearTimeout(timer);
+  }, [liveTranscription, liveCompletedLines, liveVisibleChars]);
+
+  useEffect(() => {
+    if (!liveTranscription || !liveScrollRef.current) return;
+    liveScrollRef.current.scrollTop = liveScrollRef.current.scrollHeight;
+  }, [liveTranscription?.cues.length, liveCompletedLines, liveVisibleChars]);
+
+  function cancelWebTranscription() {
+    liveAbortRef.current?.abort();
+    liveAbortRef.current = null;
+    setLiveTranscription(null);
+    setLiveCompletedLines(0);
+    setLiveVisibleChars(0);
+    showToast(isZh ? "已取消" : "Cancelled");
+  }
+
+  async function startWebTranscription(params: {
+    engine: WebAsrEngine;
+    language: string;
+    mode: "generate" | "align";
+  }) {
+    if (!currentTrack?.audioUrl) return;
+    const targetTrackId = currentTrack.id;
+    const targetAudioUrl = currentTrack.audioUrl;
+    const targetAudioName = currentTrack.audioName || currentTrack.title;
+    const targetDurationMs = durationMs;
+    const snapshotExistingCues = params.mode === "align" ? [...activeCues] : [];
+
+    // Immediately close modal and ensure subtitles are visible (matching App)
+    setShowAiModal(false);
+    setLyricsVisible(true);
+    if (isEditing) {
+      setIsEditing(false);
+      setIsDirty(false);
+    }
+
+    // Abort any previous in-flight transcription
+    liveAbortRef.current?.abort();
+    const controller = new AbortController();
+    liveAbortRef.current = controller;
+
+    setLiveCompletedLines(0);
+    setLiveVisibleChars(0);
+    setLiveTranscription({
+      trackId: targetTrackId,
+      mode: params.mode,
+      engine: params.engine,
+      stage: "decoding",
+      percent: 5,
+      cues: []
+    });
+
+    try {
+      const audioResp = await fetch(targetAudioUrl, { signal: controller.signal });
+      if (!audioResp.ok) {
+        throw new Error(isZh ? "无法读取当前音频文件" : "Failed to read audio");
+      }
+      const audioBlob = await audioResp.blob();
+
+      const onProgress = (evt: {
+        stage: "decoding" | "loading" | "transcribing";
+        percent: number;
+      }) => {
+        setLiveTranscription((prev) =>
+          prev && prev.trackId === targetTrackId
+            ? {
+                ...prev,
+                stage: evt.stage,
+                percent: Math.max(0, Math.min(100, evt.percent))
+              }
+            : prev
+        );
+      };
+
+      const onSegments = (newCues: SubtitleCue[]) => {
+        if (newCues.length === 0) return;
+        setLiveTranscription((prev) =>
+          prev && prev.trackId === targetTrackId
+            ? {
+                ...prev,
+                stage: "transcribing",
+                cues: [...prev.cues, ...newCues]
+              }
+            : prev
+        );
+      };
+
+      let cues: SubtitleCue[] = [];
+      if (params.engine === "tinyasr") {
+        const res = await transcribeWithTinyAsr({
+          audioBlob,
+          language: params.language,
+          signal: controller.signal,
+          onProgress,
+          onSegments
+        });
+        cues = res.cues;
+      } else {
+        const res = await transcribeWithWhisperBase({
+          audioBlob,
+          language: params.language,
+          signal: controller.signal,
+          onProgress,
+          onSegments
+        });
+        cues = res.cues;
+      }
+
+      if (controller.signal.aborted) return;
+
+      if (cues.length === 0) {
+        throw new Error("Empty transcription");
+      }
+
+      let finalCues = cues;
+      if (params.mode === "align" && snapshotExistingCues.length > 0) {
+        const aligned = alignSubtitlesWithWhisper({
+          existingCues: snapshotExistingCues,
+          whisperCues: cues,
+          audioDurationMs: targetDurationMs > 0 ? targetDurationMs : undefined
+        });
+        if (!aligned.isReliable) {
+          throw new Error("Low alignment match ratio");
+        }
+        finalCues = aligned.cues;
+      }
+
+      // Commit ONLY after full success (original cues remain untouched on error/cancel)
+      const generatedName = `${stripExt(targetAudioName)}.srt`;
+      const generatedSubId = nextSubtitleTrackId();
+      setPlaylist((prev) =>
+        prev.map((track) => {
+          if (track.id !== targetTrackId) return track;
+          if (params.mode === "align") {
+            const targetSubId =
+              track.activeSubtitleTrackId ?? track.subtitleTracks[0]?.id ?? null;
+            const nextSubs = targetSubId
+              ? track.subtitleTracks.map((s) =>
+                  s.id === targetSubId ? { ...s, cues: finalCues } : s
+                )
+              : track.subtitleTracks;
+            return {
+              ...track,
+              cues: finalCues,
+              subtitleTracks: nextSubs
+            };
+          }
+          const newSub: WebSubtitleTrack = {
+            id: generatedSubId,
+            label: generatedName,
+            fileName: generatedName,
+            format: "srt",
+            cues: finalCues
+          };
+          const existingIdx = track.subtitleTracks.findIndex(
+            (s) => !s.isTranslation && s.fileName === generatedName
+          );
+          const merged = [...track.subtitleTracks];
+          let activeId = generatedSubId;
+          if (existingIdx >= 0) {
+            activeId = merged[existingIdx].id;
+            merged[existingIdx] = { ...newSub, id: activeId };
+          } else {
+            merged.push(newSub);
+          }
+          return {
+            ...track,
+            cues: finalCues,
+            subtitleFormat: "srt",
+            subtitleName: generatedName,
+            subtitleTracks: merged,
+            activeSubtitleTrackId: activeId
+          };
+        })
+      );
+
+      if (!allowAiAndExport) {
+        consumeFreeTrial("ai");
+      }
+
+      setLiveTranscription(null);
+      setLiveCompletedLines(0);
+      setLiveVisibleChars(0);
+      liveAbortRef.current = null;
+      showToast(
+        params.mode === "align"
+          ? isZh
+            ? "字幕校验已完成"
+            : "Subtitle alignment complete"
+          : isZh
+          ? "字幕生成已完成"
+          : "Subtitles generated"
+      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      // Roll back cleanly: clear live state so original subtitles reappear untouched
+      setLiveTranscription(null);
+      setLiveCompletedLines(0);
+      setLiveVisibleChars(0);
+      liveAbortRef.current = null;
+      showToast(
+        params.mode === "align"
+          ? isZh
+            ? "字幕校验失败"
+            : "Subtitle alignment failed"
+          : isZh
+          ? "字幕生成失败"
+          : "Subtitle generation failed"
+      );
+    }
+  }
 
   const dismissTranslatePopover = useCallback((resumeIfPaused = true) => {
     setTranslateAnchor(null);
@@ -608,7 +982,7 @@ export function AppStyleWebPlayer({
         persistSessionSnapshot(nowMs);
       }
 
-      if (!isEditing && loopEnabled && activeCues.length > 0 && !loopWaitingRef.current) {
+      if (!audio.paused && !isEditing && loopEnabled && activeCues.length > 0 && !loopWaitingRef.current) {
         const targetIndex = activeCues.findIndex((c) => c.id === loopTargetId);
         const target =
           targetIndex >= 0
@@ -1019,9 +1393,32 @@ export function AppStyleWebPlayer({
   function togglePlay() {
     const audio = audioRef.current;
     if (!audio || !currentTrack?.audioUrl) return;
+    if (loopWaitingRef.current) {
+      cancelPendingLoopWait();
+      if (loopEnabled && activeCues.length > 0) {
+        const target = activeCues.find((c) => c.id === loopTargetId) ?? currentSentence;
+        if (target) {
+          audio.currentTime = target.startMs / 1000;
+          setPositionMs(target.startMs);
+        }
+      }
+      return;
+    }
     if (audio.paused) {
+      if (loopEnabled && activeCues.length > 0) {
+        const target = activeCues.find((c) => c.id === loopTargetId) ?? currentSentence;
+        if (
+          target &&
+          target.endMs > target.startMs &&
+          Math.round(audio.currentTime * 1000) >= target.endMs - 60
+        ) {
+          audio.currentTime = target.startMs / 1000;
+          setPositionMs(target.startMs);
+        }
+      }
       void audio.play();
     } else {
+      cancelPendingLoopWait();
       audio.pause();
     }
   }
@@ -1160,6 +1557,11 @@ export function AppStyleWebPlayer({
   function downloadExport(kind: "lrc" | "srt" | "vtt" | "txt", cuesSource?: SubtitleCue[]) {
     const list = cuesSource ?? activeCues;
     if (list.length === 0) return;
+    if (!allowAiAndExport && exportTrialRemaining <= 0) {
+      setShowDownloadSheet(false);
+      setProUpgradeFeature("export");
+      return;
+    }
     const content = kind === "txt" ? serializePlainText(list) : serializeSubtitles(list, kind);
     const base = stripExt(
       activeSubtitleTrack?.fileName || currentTrack?.subtitleName || currentTrack?.title || "echoline"
@@ -1172,7 +1574,17 @@ export function AppStyleWebPlayer({
     a.click();
     URL.revokeObjectURL(url);
     setShowDownloadSheet(false);
-    showToast(isZh ? `已下载 ${base}.${kind}` : `Downloaded ${base}.${kind}`);
+    if (!allowAiAndExport) {
+      const left = Math.max(0, exportTrialRemaining - 1);
+      consumeFreeTrial("export");
+      showToast(
+        isZh
+          ? `已下载 ${base}.${kind}（免费试用剩余 ${left} 次）`
+          : `Downloaded ${base}.${kind} (${left} free trial exports left)`
+      );
+    } else {
+      showToast(isZh ? `已下载 ${base}.${kind}` : `Downloaded ${base}.${kind}`);
+    }
   }
 
   // === Subtitle Edit Mode (Matching App) ===
@@ -1411,7 +1823,7 @@ export function AppStyleWebPlayer({
 
   return (
     <div
-      className={`appWebRoot ${draggingOver ? "isDragging" : ""}`}
+      className={`appWebRoot ${proOnly ? "proOnlyRoot" : ""} ${draggingOver ? "isDragging" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
         setDraggingOver(true);
@@ -1425,12 +1837,15 @@ export function AppStyleWebPlayer({
         }
       }}
     >
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppJsonLd) }}
-      />
+      {!proOnly && !skipDefaultJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppJsonLd) }}
+        />
+      )}
       {/* === Homepage-Identical Site Navigation Header === */}
-      <nav className="homeNav" aria-label="EchoLine Navigation">
+      {!proOnly && (
+        <nav className="homeNav" aria-label="EchoLine Navigation">
         <a href="/" className="homeBrand">
           <img
             src="/assets/app-icon.png"
@@ -1440,24 +1855,26 @@ export function AppStyleWebPlayer({
         </a>
         <div className="homeNavRight">
           <div className={`homeNavLinks ${mobileMenuOpen ? "open" : ""}`}>
-            <a href="#features" onClick={() => setMobileMenuOpen(false)}>
+            <a href="/#features" onClick={() => setMobileMenuOpen(false)}>
               {isZh ? "功能特性" : "Features"}
             </a>
-            <a
-              href="https://echoline.ming27.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              {isZh ? "官方网站" : "Website"}
+            <a href="/#articles" onClick={() => setMobileMenuOpen(false)}>
+              {isZh ? "精选专栏" : "Articles"}
+            </a>
+            <a href="/#faq" onClick={() => setMobileMenuOpen(false)}>
+              {isZh ? "常见问题" : "FAQ"}
             </a>
             <a
-              href="https://github.com/ming27/echoline-lrc-srt-player"
-              target="_blank"
-              rel="noopener noreferrer"
+              href={`/user_term?lang=${lang}`}
               onClick={() => setMobileMenuOpen(false)}
             >
-              GitHub
+              {isZh ? "用户协议" : "Terms"}
+            </a>
+            <a
+              href={`/privacy?lang=${lang}`}
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              {isZh ? "隐私政策" : "Privacy"}
             </a>
           </div>
           <div className="homeNavActions">
@@ -1480,6 +1897,7 @@ export function AppStyleWebPlayer({
           </div>
         </div>
       </nav>
+      )}
 
       {/* Hidden inputs (Audio + Subtitles, Folder, Subtitle-only) — omit accept so iOS/Android don't grey out .lrc/.srt/.vtt */}
       <input
@@ -1516,22 +1934,29 @@ export function AppStyleWebPlayer({
       <audio ref={audioRef} src={currentTrack?.audioUrl || undefined} preload="metadata" />
 
       {/* === Homepage-Style Hero Header === */}
-      <header className="webHero">
-        <div className="webHeroTag">
-          <span>
-            {isZh
-              ? "✨ 免安装 · 浏览器本地运行 · 音频字幕自动缓存"
-              : "✨ Zero Install · 100% Local in Browser · Auto-Cached"}
-          </span>
-        </div>
-        <h1 className="webHeroTitle">
-          {isZh ? "EchoLine Web LRC / SRT 播放器" : "EchoLine Web LRC / SRT Player"}
-        </h1>
-        <p className="webHeroLead">
-          {isZh
-            ? "无需上传服务器，在浏览器直接加载本地音频与 LRC / SRT 字幕。支持逐句同步精听、手动修改字幕与时间戳，并随时一键导出保存。"
-            : "Play local audio with synced LRC & SRT subtitles directly in your browser. Loop sentences, manually edit text & timestamps, and download anytime."}
-        </p>
+      <header className={proOnly ? "webHero proOnlyHero" : "webHero"}>
+        {!proOnly && (
+          <>
+            <div className="webHeroTag">
+              <span>
+                {heroTag ??
+                  (isZh
+                    ? "✨ 免安装 · 浏览器本地运行 · 音频字幕自动缓存"
+                    : "✨ Zero Install · 100% Local in Browser · Auto-Cached")}
+              </span>
+            </div>
+            <h1 className="webHeroTitle">
+              {heroTitle ??
+                (isZh ? "EchoLine Web LRC / SRT 播放器" : "EchoLine Web LRC / SRT Player")}
+            </h1>
+            <p className="webHeroLead">
+              {heroLead ??
+                (isZh
+                  ? "无需上传服务器，在浏览器直接加载本地音频与 LRC / SRT 字幕。支持逐句同步精听、单句循环复读与手动时间轴微调。"
+                  : "Play local audio with synced LRC & SRT subtitles directly in your browser. Loop sentences and fine-tune text & timestamps locally.")}
+            </p>
+          </>
+        )}
 
         {/* === Elevated Glowing Player Showcase (1:1 EchoLine App Player inside) === */}
         <div className="webPlayerShowcase" aria-label="EchoLine Web Player">
@@ -1581,32 +2006,167 @@ export function AppStyleWebPlayer({
                   >
                     <Plus size={25} />
                   </button>
-                  {/* AI subtitle generation button whenever an audio track is loaded */}
+                  {/* Offline Whisper Base AI subtitle generation / text alignment button */}
                   {currentTrack?.audioUrl && (
-                    <button
-                      type="button"
-                      className="appIconBtn appAiBtn"
-                      onClick={() => setShowAiModal(true)}
-                      title={
-                        isZh
-                          ? "AI 生成字幕（离线 Whisper / 兼容 API）"
-                          : "AI Generate Subtitles (Offline Whisper / Compatible API)"
-                      }
-                      aria-label={isZh ? "AI 生成字幕" : "AI Generate Subtitles"}
-                    >
-                      <Sparkles size={20} />
-                    </button>
+                    <div className="appAiMenuWrap" ref={aiMenuRef}>
+                      <button
+                        type="button"
+                        className="appIconBtn appAiBtn"
+                        onClick={() => {
+                          if (activeCues.length > 0) {
+                            setShowAiMenu((v) => !v);
+                          } else {
+                            if (!guardAiWhisperOpen()) return;
+                            setAiModalMode("generate");
+                            setShowAiModal(true);
+                          }
+                        }}
+                        title={
+                          allowAiAndExport
+                            ? isZh
+                              ? "AI 离线生成字幕（Whisper Base）"
+                              : "Offline AI Subtitles (Whisper Base)"
+                            : isZh
+                            ? `AI 离线字幕（免费试用剩余 ${aiTrialRemaining}/${FREE_AI_TRIAL_LIMIT} 次，单次 ≤ 3 分钟）`
+                            : `Offline AI Subtitles (${aiTrialRemaining}/${FREE_AI_TRIAL_LIMIT} free trials left, ≤ 3 min)`
+                        }
+                        aria-label={isZh ? "AI 生成字幕" : "AI Generate Subtitles"}
+                        aria-expanded={activeCues.length > 0 ? showAiMenu : undefined}
+                      >
+                        <Sparkles size={20} />
+                      </button>
+                      {activeCues.length > 0 && showAiMenu && (
+                        <div className="appAiSubmenu" role="menu">
+                          <button
+                            type="button"
+                            className="appAiSubmenuItem"
+                            role="menuitem"
+                            onClick={() => {
+                              setShowAiMenu(false);
+                              if (!guardAiWhisperOpen()) return;
+                              setAiModalMode("generate");
+                              setShowAiModal(true);
+                            }}
+                          >
+                            <Sparkles size={16} className="appAiSubmenuIcon" />
+                            <span>
+                              <strong>{isZh ? "重新生成字幕" : "Regenerate Subtitles"}</strong>
+                              <small>
+                                {isZh
+                                  ? "用本地 AI 从头重新识别语音"
+                                  : "Re-transcribe audio from scratch"}
+                              </small>
+                            </span>
+                          </button>
+                          <div className="appAiSubmenuDivider" />
+                          <button
+                            type="button"
+                            className="appAiSubmenuItem"
+                            role="menuitem"
+                            onClick={() => {
+                              setShowAiMenu(false);
+                              if (!guardAiWhisperOpen()) return;
+                              setAiModalMode("align");
+                              setShowAiModal(true);
+                            }}
+                          >
+                            <FileCheck2 size={16} className="appAiSubmenuIcon" />
+                            <span>
+                              <strong>{isZh ? "文本校验对齐" : "Align Subtitle Text"}</strong>
+                              <small>
+                                {isZh
+                                  ? "保留原文，校准时间轴"
+                                  : "Keep text, calibrate timestamps"}
+                              </small>
+                            </span>
+                          </button>
+                          <div className="appAiSubmenuDivider" />
+                          <button
+                            type="button"
+                            className="appAiSubmenuItem"
+                            role="menuitem"
+                            onClick={() => {
+                              setShowAiMenu(false);
+                              if (!guardFullTranslateOpen()) return;
+                              setShowFullTranslateModal(true);
+                            }}
+                          >
+                            <Languages size={16} className="appAiSubmenuIcon" />
+                            <span>
+                              <strong>{isZh ? "翻译整个字幕" : "Translate Full Subtitles"}</strong>
+                              <small>
+                                {isZh
+                                  ? "生成译文或双语字幕"
+                                  : "Generate translated or bilingual display"}
+                              </small>
+                            </span>
+                          </button>
+                          {activeSubtitleTrack?.isTranslation &&
+                            originalSubtitleTrack &&
+                            originalSubtitleTrack.id !== activeSubtitleTrack.id &&
+                            currentTrack && (
+                              <>
+                                <div className="appAiSubmenuDivider" />
+                                <button
+                                  type="button"
+                                  className="appAiSubmenuItem"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setShowAiMenu(false);
+                                    setPlaylist((prev) =>
+                                      prev.map((tr, idx) =>
+                                        idx === currentTrackIndex
+                                          ? {
+                                              ...tr,
+                                              subtitleName: originalSubtitleTrack.fileName,
+                                              subtitleFormat: originalSubtitleTrack.format,
+                                              cues: originalSubtitleTrack.cues,
+                                              activeSubtitleTrackId: originalSubtitleTrack.id
+                                            }
+                                          : tr
+                                      )
+                                    );
+                                    showToast(
+                                      isZh ? "已恢复原字幕显示" : "Restored original subtitles"
+                                    );
+                                  }}
+                                >
+                                  <RotateCcw size={16} className="appAiSubmenuIcon" />
+                                  <span>
+                                    <strong>{isZh ? "恢复原字幕" : "Restore Original"}</strong>
+                                    <small>
+                                      {isZh
+                                        ? "切换回未翻译的原生字幕"
+                                        : "Switch back to native subtitles"}
+                                    </small>
+                                  </span>
+                                </button>
+                              </>
+                            )}
+                        </div>
+                      )}
+                    </div>
                   )}
                   {/* Download button right after AI whenever subtitles exist (LRC / SRT / Plain Text) */}
                   {activeCues.length > 0 && (
                     <button
                       type="button"
                       className="appIconBtn appDownloadBtn"
-                      onClick={() => setShowDownloadSheet(true)}
+                      onClick={() => {
+                        if (!allowAiAndExport && exportTrialRemaining <= 0) {
+                          setProUpgradeFeature("export");
+                          return;
+                        }
+                        setShowDownloadSheet(true);
+                      }}
                       title={
-                        isZh
-                          ? "下载字幕（LRC / SRT / VTT / 文本）"
-                          : "Download subtitles (LRC / SRT / VTT / Text)"
+                        allowAiAndExport
+                          ? isZh
+                            ? "下载字幕（LRC / SRT / VTT / 文本）"
+                            : "Download subtitles (LRC / SRT / VTT / Text)"
+                          : isZh
+                          ? `下载字幕（免费试用剩余 ${exportTrialRemaining}/${FREE_EXPORT_TRIAL_LIMIT} 次）`
+                          : `Download subtitles (${exportTrialRemaining}/${FREE_EXPORT_TRIAL_LIMIT} free trials left)`
                       }
                       aria-label={isZh ? "下载字幕" : "Download subtitles"}
                     >
@@ -1651,7 +2211,79 @@ export function AppStyleWebPlayer({
 
           {/* 2. Lyrics / SRT Panel */}
           <div className="appLyricsArea">
-            {activeCues.length === 0 ? (
+            {liveTranscription && liveTranscription.trackId === currentTrack?.id ? (
+              <div className="appLiveTranscribeWrap">
+                <div className="appLiveTranscribeBar">
+                  <div className="appLiveTranscribeRow">
+                    <Loader2 size={14} className="aiSpin" />
+                    <span className="appLiveTranscribeLabel">
+                      {liveTranscription.stage === "decoding"
+                        ? isZh
+                          ? "正在准备音频..."
+                          : "Preparing audio..."
+                        : liveTranscription.stage === "loading"
+                        ? isZh
+                          ? `正在加载 ${liveTranscription.engine === "tinyasr" ? "TinyASR" : "Whisper"} 模型...`
+                          : `Loading ${liveTranscription.engine === "tinyasr" ? "TinyASR" : "Whisper"} model...`
+                        : liveTranscription.mode === "align"
+                        ? isZh
+                          ? "正在校验对齐字幕..."
+                          : "Aligning subtitles..."
+                        : isZh
+                        ? "正在生成字幕..."
+                        : "Generating subtitles..."}
+                    </span>
+                    <span className="appLiveTranscribePct">
+                      {liveTranscription.percent}%
+                    </span>
+                    <button
+                      type="button"
+                      className="appLiveCancelBtn"
+                      onClick={cancelWebTranscription}
+                    >
+                      {isZh ? "取消" : "Cancel"}
+                    </button>
+                  </div>
+                  <div className="aiProgressTrack">
+                    <div
+                      className={`aiProgressFill ${
+                        liveTranscription.stage === "transcribing" &&
+                        liveTranscription.engine === "whisper"
+                          ? "isIndeterminate"
+                          : ""
+                      }`}
+                      style={
+                        liveTranscription.stage === "transcribing" &&
+                        liveTranscription.engine === "whisper"
+                          ? undefined
+                          : { width: `${Math.max(4, Math.min(100, liveTranscription.percent))}%` }
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="appLyricsScroll appLiveScroll" ref={liveScrollRef}>
+                  {liveTranscription.cues.slice(0, liveCompletedLines).map((cue) => (
+                    <div key={cue.id} className="appLyricLine">
+                      <p className="appLyricText">{cue.text}</p>
+                    </div>
+                  ))}
+                  {liveCompletedLines < liveTranscription.cues.length && (
+                    <div
+                      key={liveTranscription.cues[liveCompletedLines].id}
+                      className="appLyricLine isCurrent"
+                    >
+                      <p className="appLyricText">
+                        {liveTranscription.cues[liveCompletedLines].text.slice(
+                          0,
+                          liveVisibleChars
+                        )}
+                        <span className="appLiveCursor" aria-hidden="true" />
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : activeCues.length === 0 ? (
               <div className="appEmptyLyrics">
                 <p className="appEmptyTitle">
                   {currentTrack?.audioUrl
@@ -1675,7 +2307,11 @@ export function AppStyleWebPlayer({
                       <button
                         type="button"
                         className="appPrimaryPill"
-                        onClick={() => setShowAiModal(true)}
+                        onClick={() => {
+                          if (!guardAiWhisperOpen()) return;
+                          setAiModalMode("generate");
+                          setShowAiModal(true);
+                        }}
                       >
                         <Sparkles size={16} />
                         {isZh ? "AI 生成字幕" : "AI Generate Subtitles"}
@@ -1837,7 +2473,10 @@ export function AppStyleWebPlayer({
               </div>
             )}
 
-            {!isEditing && lyricsVisible && subtitleTracks.length > 1 && (
+            {!(liveTranscription && liveTranscription.trackId === currentTrack?.id) &&
+              !isEditing &&
+              lyricsVisible &&
+              subtitleTracks.length > 1 && (
               <button
                 type="button"
                 className="appTrackSwitchBtn"
@@ -1856,7 +2495,10 @@ export function AppStyleWebPlayer({
               </button>
             )}
 
-            {!isEditing && !lyricsVisible && activeCues.length > 0 && (
+            {!(liveTranscription && liveTranscription.trackId === currentTrack?.id) &&
+              !isEditing &&
+              !lyricsVisible &&
+              activeCues.length > 0 && (
               <div
                 className="appHiddenOverlay"
                 onClick={() => setLyricsVisible(true)}
@@ -2234,7 +2876,9 @@ export function AppStyleWebPlayer({
       </header>
 
       {/* === Homepage-Style 3-Card Feature Showcase === */}
-      <section id="features" className="webFeaturesSection" aria-label={isZh ? "功能展示" : "Web Player Features"}>
+      {!proOnly && (
+        <>
+          <section className="webFeaturesSection" aria-label={isZh ? "功能展示" : "Web Player Features"}>
         <div className="webSectionTitle">
           <h2>{isZh ? "Web 版核心功能" : "Built for Local Subtitle Sync & Editing"}</h2>
           <p>
@@ -2301,11 +2945,9 @@ export function AppStyleWebPlayer({
               <a
                 href={
                   isZh
-                    ? "https://echoline.ming27.com/articles/zh/how-to-play-mp3-with-srt-or-lrc-subtitles"
-                    : "https://echoline.ming27.com/articles/how-to-play-mp3-with-srt-or-lrc-subtitles"
+                    ? "/articles/zh/how-to-play-mp3-with-srt-or-lrc-subtitles"
+                    : "/articles/how-to-play-mp3-with-srt-or-lrc-subtitles"
                 }
-                target="_blank"
-                rel="noopener noreferrer"
               >
                 {isZh
                   ? "教程：如何给本地 MP3 挂载 SRT / LRC 字幕播放 →"
@@ -2314,11 +2956,9 @@ export function AppStyleWebPlayer({
               <a
                 href={
                   isZh
-                    ? "https://echoline.ming27.com/articles/zh/best-lrc-srt-subtitle-audio-player-ios-mac-android-web"
-                    : "https://echoline.ming27.com/articles/best-lrc-srt-subtitle-audio-player-ios-mac-android-web"
+                    ? "/articles/zh/best-lrc-srt-subtitle-audio-player-ios-mac-android-web"
+                    : "/articles/best-lrc-srt-subtitle-audio-player-ios-mac-android-web"
                 }
-                target="_blank"
-                rel="noopener noreferrer"
               >
                 {isZh
                   ? "推荐：2026 好用的 LRC / SRT 字幕音频播放器对比 →"
@@ -2347,20 +2987,19 @@ export function AppStyleWebPlayer({
             >
               {isZh ? "Google Play 下载（Android）" : "Get it on Google Play"}
             </a>
-            <a
-              className="webCtaBtn webCtaHome"
-              href={`https://echoline.ming27.com/?lang=${lang}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a className="webCtaBtn webCtaHome" href={`/?lang=${lang}`}>
               {isZh ? "查看 EchoLine 完整介绍" : "Explore EchoLine Features"}
             </a>
           </div>
         </div>
       </section>
 
+      {extraSeoSection ?? null}
+
       {/* === Minimal Page Footer (Copyright Only) === */}
       <footer className="webMinimalFooter">© 2026 EchoLine 回声笺 保留所有权利</footer>
+        </>
+      )}
 
       {/* === Centered Import Dialog (Matching AI & Confirm Dialogs) === */}
       {showImportSheet && (
@@ -2428,6 +3067,46 @@ export function AppStyleWebPlayer({
         </div>
       )}
 
+      {/* === Pro Upgrade Prompt Dialog (Free Web Player) === */}
+      {proUpgradeFeature && (
+        <div className="appModalBackdrop" onClick={() => setProUpgradeFeature(null)}>
+          <div className="appDialog" onClick={(e) => e.stopPropagation()}>
+            <h3>{isZh ? "升级到回声笺 EchoLine Pro" : "Upgrade to EchoLine Pro"}</h3>
+            <p>
+              {proUpgradeFeature === "aiDuration"
+                ? isZh
+                  ? "免费版 AI 离线转字幕单次试用支持 3 分钟以内音频。升级 Pro 版（一次买断，绑 3 台设备）即可解锁不限时长、无限次离线 AI 识别、整篇翻译与全格式导出。"
+                  : "Free trial AI transcription supports audio up to 3 minutes. Upgrade to EchoLine Pro (one-time license, 3 devices) for unlimited audio length, unlimited offline AI, and unlimited exports."
+                : proUpgradeFeature === "ai"
+                ? isZh
+                  ? `免费版的 ${FREE_AI_TRIAL_LIMIT} 次 AI 试用额度已用完。升级 Pro 版（一次买断，绑 3 台设备）即可解锁无限次、不限时长的离线 AI 生成字幕、文本对齐与整篇翻译。`
+                  : `Your ${FREE_AI_TRIAL_LIMIT} free AI trial uses have been used. Upgrade to EchoLine Pro (one-time license, 3 devices) for unlimited offline AI transcription, alignment, and full-subtitle translation.`
+                : isZh
+                ? `免费版的 ${FREE_EXPORT_TRIAL_LIMIT} 次字幕下载试用额度已用完。升级 Pro 版（一次买断，绑 3 台设备）即可永久无限次导出 LRC / SRT / VTT / TXT 字幕。`
+                : `Your ${FREE_EXPORT_TRIAL_LIMIT} free subtitle export trials have been used. Upgrade to EchoLine Pro (one-time license, 3 devices) for unlimited LRC / SRT / VTT / TXT exports.`}
+            </p>
+            <div className="appDialogActions">
+              <button
+                type="button"
+                className="appGhostPill"
+                onClick={() => setProUpgradeFeature(null)}
+              >
+                {isZh ? "取消" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                className="appPrimaryPill"
+                onClick={() => {
+                  window.location.href = "/pro";
+                }}
+              >
+                {isZh ? "前往 Pro 版" : "Go to Pro"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* === Centered Download Subtitles Dialog === */}
       {showDownloadSheet && (
         <div className="appModalBackdrop" onClick={() => setShowDownloadSheet(false)}>
@@ -2443,6 +3122,16 @@ export function AppStyleWebPlayer({
                 <X size={18} />
               </button>
             </div>
+            {!allowAiAndExport && (
+              <div className="appTrialBanner">
+                <span>
+                  {isZh
+                    ? `免费试用：剩余 ${exportTrialRemaining} / ${FREE_EXPORT_TRIAL_LIMIT} 次下载`
+                    : `Free trial: ${exportTrialRemaining} / ${FREE_EXPORT_TRIAL_LIMIT} downloads left`}
+                </span>
+                <a href="/pro">{isZh ? "升级 Pro 无限次 →" : "Unlimited in Pro →"}</a>
+              </div>
+            )}
             <div className="appActionDialogList">
               <button
                 type="button"
@@ -2518,51 +3207,79 @@ export function AppStyleWebPlayer({
         </div>
       )}
 
-      {/* === AI Subtitle Generation Dialog (Offline Whisper + Compatible AI API) === */}
-      {showAiModal && currentTrack?.audioUrl && (
-        <AiTranscribeModal
+      {/* === Full Subtitle Translation Modal (Non-destructive, adds a cached subtitle track) === */}
+      {showFullTranslateModal && currentTrack && (originalSubtitleTrack?.cues ?? currentTrack.cues).length > 0 && (
+        <FullSubtitleTranslateModal
           isZh={isZh}
-          trackTitle={currentTrack.title}
-          audioName={currentTrack.audioName}
-          audioUrl={currentTrack.audioUrl}
-          durationMs={durationMs}
-          onClose={() => setShowAiModal(false)}
-          onGenerated={(cues, summary) => {
-            const generatedName = `${stripExt(currentTrack.audioName || currentTrack.title)}.srt`;
-            const generatedSubId = nextSubtitleTrackId();
+          sourceCues={originalSubtitleTrack?.cues ?? currentTrack.cues}
+          onClose={() => setShowFullTranslateModal(false)}
+          onTranslated={(translatedCues, targetLang, bilingual) => {
+            const langLabel = getLangDisplayLabel(targetLang, isZh);
+            const label = bilingual
+              ? `${langLabel} (${isZh ? "双语" : "Bilingual"})`
+              : langLabel;
+            const newSubId = nextSubtitleTrackId();
+            const fmt = originalSubtitleTrack?.format ?? currentTrack.subtitleFormat;
+            const translatedTrack: WebSubtitleTrack = {
+              id: newSubId,
+              label,
+              fileName: null,
+              format: fmt,
+              cues: translatedCues,
+              isTranslation: true
+            };
             setPlaylist((prev) =>
-              prev.map((track, idx) => {
-                if (idx !== currentTrackIndex) return track;
-                const newSub: WebSubtitleTrack = {
-                  id: generatedSubId,
-                  label: generatedName,
-                  fileName: generatedName,
-                  format: "srt",
-                  cues
-                };
-                const existingIdx = track.subtitleTracks.findIndex(
-                  (s) => !s.isTranslation && s.fileName === generatedName
+              prev.map((tr, idx) => {
+                if (idx !== currentTrackIndex) return tr;
+                const merged = [...tr.subtitleTracks];
+                const existingIdx = merged.findIndex(
+                  (s) => s.isTranslation && s.label === label
                 );
-                const merged = [...track.subtitleTracks];
-                let activeId = generatedSubId;
+                let activeId = newSubId;
                 if (existingIdx >= 0) {
                   activeId = merged[existingIdx].id;
-                  merged[existingIdx] = { ...newSub, id: activeId };
+                  merged[existingIdx] = { ...translatedTrack, id: activeId };
                 } else {
-                  merged.push(newSub);
+                  merged.push(translatedTrack);
                 }
                 return {
-                  ...track,
-                  cues,
-                  subtitleFormat: "srt",
-                  subtitleName: generatedName,
+                  ...tr,
+                  cues: translatedCues,
                   subtitleTracks: merged,
                   activeSubtitleTrackId: activeId
                 };
               })
             );
+            setShowFullTranslateModal(false);
             setLyricsVisible(true);
-            showToast(summary);
+            if (!allowAiAndExport) {
+              const left = Math.max(0, aiTrialRemaining - 1);
+              consumeFreeTrial("ai");
+              showToast(
+                isZh
+                  ? `已生成「${label}」字幕（免费 AI 试用剩余 ${left} 次）`
+                  : `Generated "${label}" subtitles (${left} free AI trials left)`
+              );
+            } else {
+              showToast(
+                isZh
+                  ? `已生成「${label}」字幕，已缓存且可随时切换`
+                  : `Generated "${label}" subtitles (cached & switchable)`
+              );
+            }
+          }}
+        />
+      )}
+
+      {/* === Browser Offline ASR Modal (TinyASR + Whisper Base) === */}
+      {showAiModal && currentTrack?.audioUrl && (
+        <AiWhisperModal
+          isZh={isZh}
+          mode={aiModalMode}
+          existingCues={aiModalMode === "align" ? activeCues : []}
+          onClose={() => setShowAiModal(false)}
+          onStart={(params) => {
+            void startWebTranscription(params);
           }}
         />
       )}
@@ -2630,7 +3347,7 @@ export function AppStyleWebPlayer({
         <div className="appModalBackdrop" onClick={() => setShowLoopDialog(false)}>
           <div className="appDialog" onClick={(e) => e.stopPropagation()}>
             <h3>{isZh ? "单句循环设置" : "Sentence Loop Settings"}</h3>
-            <label className="appDialogField">
+            <label className="appDialogField appDialogFieldInline">
               <span>{isZh ? "循环次数 (1-99)" : "Repeat count (1-99)"}</span>
               <input
                 type="number"
@@ -2640,8 +3357,8 @@ export function AppStyleWebPlayer({
                 onChange={(e) => setLoopDraftCount(e.target.value)}
               />
             </label>
-            <label className="appDialogField">
-              <span>{isZh ? "每次间隔秒数 (0-30)" : "Pause interval in seconds (0-30)"}</span>
+            <label className="appDialogField appDialogFieldInline">
+              <span>{isZh ? "间隔秒数 (0-30)" : "Interval seconds (0-30)"}</span>
               <input
                 type="number"
                 min={0}

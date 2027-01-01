@@ -550,6 +550,26 @@ async function lookupMyMemory(
   };
 }
 
+async function resolveSentenceTranslation(
+  text: string,
+  sourceLang: SourceLang,
+  targetLang: TargetLang
+): Promise<TranslationResponse | null> {
+  // For full subtitle sentences, prefer clean machine translation over dictionary definitions
+  const mm = await lookupMyMemory(text, sourceLang, targetLang);
+  if (mm && mm.translation) {
+    return {
+      query: text,
+      sourceLang,
+      targetLang,
+      translation: mm.translation,
+      provider: mm.provider,
+      cached: false
+    };
+  }
+  return resolveTranslation(text, sourceLang, targetLang);
+}
+
 async function resolveTranslation(
   text: string,
   sourceLang: SourceLang,
@@ -616,6 +636,7 @@ export async function POST(req: NextRequest) {
 
   let body: {
     text?: string;
+    texts?: string[];
     context?: string;
     sourceLang?: string;
     targetLang?: string;
@@ -626,6 +647,65 @@ export async function POST(req: NextRequest) {
     body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+  }
+
+  // Batch subtitle translation mode (up to 25 lines per request, counts as 1 rate-limit hit)
+  if (Array.isArray(body.texts)) {
+    const rawList = body.texts.slice(0, 25).map((item) => (typeof item === "string" ? item.trim() : ""));
+    if (rawList.length === 0) {
+      return NextResponse.json({ error: "texts_required" }, { status: 400 });
+    }
+    const sample = rawList.filter(Boolean).slice(0, 8).join(" ");
+    const sourceLang: SourceLang =
+      body.sourceLang === "en" || body.sourceLang === "zh" || body.sourceLang === "ja"
+        ? body.sourceLang
+        : detectSourceLang(sample, sample);
+    const targetLang: TargetLang =
+      typeof body.targetLang === "string" && isSupportedTargetLang(body.targetLang)
+        ? body.targetLang
+        : resolveDefaultTargetLang(sourceLang, body.browserLanguages);
+
+    const translations: string[] = new Array(rawList.length).fill("");
+    let cachedCount = 0;
+    const pending: Array<{ index: number; text: string; cacheKey: string }> = [];
+
+    for (let i = 0; i < rawList.length; i++) {
+      const line = rawList[i];
+      if (!line) continue;
+      const cleanLine = line.replace(/\s+/g, " ").trim().slice(0, 400);
+      const cacheKey = `sent:${sourceLang}:${targetLang}:${cleanLine.toLowerCase()}`;
+      const hit = getCached(cacheKey);
+      if (hit && hit.translation) {
+        translations[i] = hit.translation;
+        cachedCount += 1;
+      } else {
+        pending.push({ index: i, text: cleanLine, cacheKey });
+      }
+    }
+
+    const concurrency = 4;
+    let cursor = 0;
+    async function worker() {
+      while (cursor < pending.length) {
+        const current = pending[cursor++];
+        if (!current) break;
+        const resolved = await resolveSentenceTranslation(current.text, sourceLang, targetLang);
+        if (resolved && resolved.translation) {
+          translations[current.index] = resolved.translation;
+          setCached(current.cacheKey, resolved);
+        } else {
+          translations[current.index] = "";
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(concurrency, pending.length) }, () => worker()));
+
+    return NextResponse.json({
+      translations,
+      sourceLang,
+      targetLang,
+      cachedCount
+    });
   }
 
   const cleanText = cleanSelectedText(body.text ?? "");

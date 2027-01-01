@@ -1,66 +1,16 @@
 import { createCueId, type SubtitleCue } from "@/lib/subtitles/parser";
 
-interface WhisperWorkerProgress {
-  type: "status" | "progress" | "result" | "error";
-  id: number;
-  status?: string;
-  file?: string;
-  progress?: number;
-  device?: "webgpu" | "wasm";
-  chunks?: Array<{ text: string; timestamp: [number | null, number | null] }>;
-  text?: string;
-  error?: string;
-}
-
-export interface BrowserWhisperModelOption {
-  id: string;
-  labelZh: string;
-  labelEn: string;
-  sizeLabel: string;
-  etaZh: string;
-  etaEn: string;
-  descZh: string;
-  descEn: string;
-}
-
-export const BROWSER_WHISPER_MODELS: BrowserWhisperModelOption[] = [
-  {
-    id: "onnx-community/whisper-tiny",
-    labelZh: "Whisper Tiny（多语言 · 轻量极速）",
-    labelEn: "Whisper Tiny (Multilingual · Fastest)",
-    sizeLabel: "~65 MB",
-    etaZh: "约 5–15 秒",
-    etaEn: "~5–15s",
-    descZh: "下载最快、内存占用最低，适合短音频快速试听与生成初稿。",
-    descEn: "Smallest download and lowest memory usage, ideal for quick drafts."
-  },
-  {
-    id: "onnx-community/whisper-base",
-    labelZh: "Whisper Base（多语言 · 均衡推荐）",
-    labelEn: "Whisper Base (Multilingual · Balanced)",
-    sizeLabel: "~100 MB",
-    etaZh: "约 10–30 秒",
-    etaEn: "~10–30s",
-    descZh: "识别准确率明显高于 Tiny，兼顾速度与浏览器内存占用。",
-    descEn: "Noticeably more accurate than Tiny while remaining browser-friendly."
-  }
-];
-
-export const HF_HOSTS = {
-  global: "https://huggingface.co/",
-  chinaMirror: "https://hf-mirror.com/"
-} as const;
-
+export const WHISPER_BASE_MODEL_ID = "onnx-community/whisper-base";
 const CACHED_MODEL_STORAGE_PREFIX = "echoline_whisper_cached_v1:";
 
 export interface WhisperProgressEvent {
   stage: "decoding" | "loading" | "transcribing";
   percent: number;
-  device?: "webgpu" | "wasm";
+  threaded?: boolean;
   durationMs?: number;
 }
 
-export function getWhisperModelCachedSync(modelId: string): boolean {
+export function getWhisperModelCachedSync(modelId: string = WHISPER_BASE_MODEL_ID): boolean {
   if (typeof window === "undefined") return false;
   try {
     return window.localStorage.getItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`) === "1";
@@ -69,7 +19,7 @@ export function getWhisperModelCachedSync(modelId: string): boolean {
   }
 }
 
-export function markWhisperModelCached(modelId: string): void {
+export function markWhisperModelCached(modelId: string = WHISPER_BASE_MODEL_ID): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`, "1");
@@ -78,7 +28,7 @@ export function markWhisperModelCached(modelId: string): void {
   }
 }
 
-export async function isWhisperModelCached(modelId: string): Promise<boolean> {
+export async function isWhisperModelCached(modelId: string = WHISPER_BASE_MODEL_ID): Promise<boolean> {
   if (typeof window === "undefined") return false;
   try {
     if ("caches" in window) {
@@ -95,14 +45,26 @@ export async function isWhisperModelCached(modelId: string): Promise<boolean> {
           window.localStorage.removeItem(`${CACHED_MODEL_STORAGE_PREFIX}${modelId}`);
         }
       } catch {
-        // ignore
+        // ignore storage quota issues
       }
       return cached;
     }
   } catch {
-    // Fallback to localStorage
+    // Fallback to localStorage if Cache Storage is unavailable
   }
   return getWhisperModelCachedSync(modelId);
+}
+
+interface WhisperWorkerProgress {
+  type: "status" | "progress" | "result" | "error";
+  id: number;
+  status?: string;
+  file?: string;
+  progress?: number;
+  threaded?: boolean;
+  chunks?: Array<{ text: string; timestamp: [number | null, number | null] }>;
+  text?: string;
+  error?: string;
 }
 
 let sharedWorker: Worker | null = null;
@@ -110,7 +72,9 @@ let nextRequestId = 1;
 
 function getWorker(): Worker {
   if (!sharedWorker) {
-    sharedWorker = new Worker("/whisper-worker.mjs", {
+    // Load the self-hosted ES module worker directly (bypasses Next.js Turbopack
+    // classic importScripts worker wrapper which breaks `{ type: "module" }`).
+    sharedWorker = new Worker("/whisper-models/whisper-worker.mjs?v=4", {
       type: "module"
     });
   }
@@ -124,10 +88,6 @@ export function resetBrowserWhisperWorker(): void {
   }
 }
 
-/**
- * Decodes any browser-supported audio Blob (MP3/M4A/WAV/OGG/FLAC) into a
- * 16 kHz mono Float32Array PCM buffer ready for Whisper inference.
- */
 async function decodeAudioTo16kMono(blob: Blob): Promise<{ pcm: Float32Array; durationMs: number }> {
   const arrayBuffer = await blob.arrayBuffer();
   const AudioCtx =
@@ -154,15 +114,14 @@ async function decodeAudioTo16kMono(blob: Blob): Promise<{ pcm: Float32Array; du
   return { pcm: rendered.getChannelData(0), durationMs };
 }
 
-export async function transcribeWithBrowserWhisper(params: {
+export async function transcribeWithWhisperBase(params: {
   audioBlob: Blob;
-  modelId: string;
   language: string;
-  remoteHost: string;
   onProgress?: (event: WhisperProgressEvent) => void;
+  onSegments?: (newCues: SubtitleCue[], progress: number) => void;
   signal?: AbortSignal;
-}): Promise<{ cues: SubtitleCue[]; device: "webgpu" | "wasm" }> {
-  const { audioBlob, modelId, language, remoteHost, onProgress, signal } = params;
+}): Promise<{ cues: SubtitleCue[]; threaded: boolean }> {
+  const { audioBlob, language, onProgress, onSegments, signal } = params;
 
   if (signal?.aborted) {
     throw new DOMException("Aborted", "AbortError");
@@ -186,6 +145,7 @@ export async function transcribeWithBrowserWhisper(params: {
     const cleanup = () => {
       worker.removeEventListener("message", onMessage);
       worker.removeEventListener("error", onError);
+      worker.removeEventListener("messageerror", onMessageError);
       signal?.removeEventListener("abort", onAbort);
     };
 
@@ -202,16 +162,22 @@ export async function transcribeWithBrowserWhisper(params: {
       reject(new Error(`Whisper worker error: ${detail}`));
     };
 
+    const onMessageError = () => {
+      cleanup();
+      resetBrowserWhisperWorker();
+      reject(new Error("Whisper worker message serialization error"));
+    };
+
     const onMessage = (event: MessageEvent<WhisperWorkerProgress>) => {
       const msg = event.data;
       if (!msg || msg.id !== id) return;
 
       if (msg.type === "status") {
         if (msg.status === "loading") {
-          onProgress?.({ stage: "loading", percent: downloadPct, device: msg.device });
+          onProgress?.({ stage: "loading", percent: downloadPct, threaded: msg.threaded });
         } else if (msg.status === "transcribing") {
-          markWhisperModelCached(modelId);
-          onProgress?.({ stage: "transcribing", percent: 100, device: msg.device });
+          markWhisperModelCached(WHISPER_BASE_MODEL_ID);
+          onProgress?.({ stage: "transcribing", percent: 100, threaded: msg.threaded });
         }
         return;
       }
@@ -223,7 +189,7 @@ export async function transcribeWithBrowserWhisper(params: {
           onProgress?.({
             stage: "loading",
             percent: downloadPct,
-            device: msg.device
+            threaded: msg.threaded
           });
         } else if (!sawTotalProgress && msg.status === "progress" && typeof msg.progress === "number") {
           const isLargeFile = Boolean(msg.file && msg.file.endsWith(".onnx"));
@@ -233,7 +199,7 @@ export async function transcribeWithBrowserWhisper(params: {
             onProgress?.({
               stage: "loading",
               percent: downloadPct,
-              device: msg.device
+              threaded: msg.threaded
             });
           }
         }
@@ -280,21 +246,23 @@ export async function transcribeWithBrowserWhisper(params: {
             text: msg.text
           });
         }
-        resolve({ cues, device: msg.device ?? "wasm" });
+        if (cues.length > 0) {
+          onSegments?.(cues, 1);
+        }
+        resolve({ cues, threaded: Boolean(msg.threaded) });
       }
     };
 
     signal?.addEventListener("abort", onAbort, { once: true });
     worker.addEventListener("message", onMessage);
     worker.addEventListener("error", onError);
+    worker.addEventListener("messageerror", onMessageError);
 
     worker.postMessage(
       {
         id,
         audio: pcm,
-        modelId,
         language,
-        remoteHost,
         origin: window.location.origin
       },
       [pcm.buffer]

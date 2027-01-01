@@ -268,14 +268,22 @@ export function parseFlexibleTimestamp(raw: string): number | null {
 
 export function serializeLrc(cues: SubtitleCue[]): string {
   const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
-  return (
-    sorted
-      .map((cue) => {
-        const singleLine = cue.text.replace(/\r?\n+/g, " ").trim();
-        return `${formatLrcTimestamp(cue.startMs)}${singleLine}`;
-      })
-      .join("\n") + (sorted.length > 0 ? "\n" : "")
-  );
+  const outLines: string[] = [];
+  for (const cue of sorted) {
+    const ts = formatLrcTimestamp(cue.startMs);
+    const parts = cue.text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    if (parts.length === 0) {
+      outLines.push(ts);
+    } else {
+      for (const part of parts) {
+        outLines.push(`${ts}${part}`);
+      }
+    }
+  }
+  return outLines.join("\n") + (outLines.length > 0 ? "\n" : "");
 }
 
 export function serializeSrt(cues: SubtitleCue[]): string {
@@ -407,3 +415,17 @@ Click a sentence to jump, loop the active cue, or fine-tune start and end times.
 4
 00:00:14,400 --> 00:00:19,500
 Export cleanly to .srt or convert between SRT and LRC anytime.`;
+
+export const SAMPLE_VTT = `WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+Welcome to EchoLine — your browser-local subtitle toolkit.
+
+00:00:04.200 --> 00:00:08.900
+Convert WebVTT (.vtt) to SubRip (.srt) or shift all timestamps in milliseconds.
+
+00:00:09.100 --> 00:00:14.200
+Everything runs locally inside your browser with zero file uploads.
+
+00:00:14.400 --> 00:00:19.500
+Download clean .srt, .vtt, or .lrc files instantly.`;
