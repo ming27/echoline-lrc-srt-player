@@ -2332,7 +2332,7 @@ export function AppStyleWebPlayer({
               href={
                 isZh
                   ? "https://apps.apple.com/cn/app/id6829430618"
-                  : "https://apps.apple.com/us/app/id6829430618"
+                  : "https://apps.apple.com/app/id6829430618"
               }
               target="_blank"
               rel="noopener noreferrer"

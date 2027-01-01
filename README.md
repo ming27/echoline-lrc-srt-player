@@ -11,7 +11,7 @@ English | [简体中文](./README_zh.md)
 - **Try Hosted Web Player (EN)**: https://echoline.ming27.com/en/web-player
 - **在线体验网页版 (中文)**: https://echoline.ming27.com/web-player
 - **Official Website**: https://echoline.ming27.com/
-- **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad / Mac)](https://apps.apple.com/us/app/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+- **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad / Mac)](https://apps.apple.com/app/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 ### Demo Video
 
@@ -121,7 +121,7 @@ cp .env.example .env.local
 
 Need to generate synced `.lrc` / `.srt` subtitles from raw audio or videos without existing transcripts? The native **EchoLine** apps include **on-device Whisper AI speech recognition** completely offline with no per-minute cloud fees:
 
-- [Download on the App Store (iPhone / iPad / Mac)](https://apps.apple.com/us/app/id6829430618)
+- [Download on the App Store (iPhone / iPad / Mac)](https://apps.apple.com/app/id6829430618)
 - [Get it on Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 > Note: This repository contains the open-source **Web Player** only. The native iOS, macOS, and Android apps are proprietary and not part of this repository.
