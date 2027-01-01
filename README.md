@@ -1,4 +1,4 @@
-# EchoLine Web — Open-Source Local LRC & SRT Subtitle Audio Player
+# EchoLine Web — Open-Source Local LRC / SRT / VTT Subtitle Player with Offline TinyASR & Whisper
 
 [![License: Personal Non-Commercial](https://img.shields.io/badge/License-Personal%20Non--Commercial-red.svg)](./LICENSE)
 [![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -6,12 +6,12 @@
 
 English | [简体中文](./README_zh.md)
 
-**EchoLine Web** is an open-source, **100% local browser LRC & SRT subtitle audio player** and language shadowing studio built with Next.js & React. Load local audio and subtitle files directly in your browser without uploading a single byte of media—or self-host it on your own machine with one command.
+**EchoLine Web** is an open-source, **100% local browser LRC / SRT / VTT subtitle audio player** and offline speech-to-subtitle studio powered by **TinyASR (WebAssembly)** and **Whisper**. Load local audio and subtitle files directly in your browser without uploading a single byte of media—generate synced subtitles line-by-line offline, align existing transcripts, or self-host on your own machine with one command.
 
-- **Try Hosted Web Player (EN)**: https://echoline.ming27.com/en/web-player
-- **在线体验网页版 (中文)**: https://echoline.ming27.com/web-player
+- **Try Hosted Web Player & TinyASR Demo (EN)**: https://echoline.ming27.com/en/web-player
+- **在线体验网页版 & TinyASR 离线转字幕 (中文)**: https://echoline.ming27.com/web-player
 - **Official Website**: https://echoline.ming27.com/
-- **Native Apps (Offline Whisper AI)**: [App Store (iPhone / iPad / Mac)](https://apps.apple.com/app/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+- **Native Apps (Offline TinyASR & Whisper AI)**: [App Store (iPhone / iPad / Mac)](https://apps.apple.com/app/id6829430618) · [Google Play (Android)](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 ### Demo Video
 
@@ -29,8 +29,8 @@ https://github.com/user-attachments/assets/3da9b227-f84b-4f0f-a8d0-edf26de1f431
 | [**Free Online SRT Audio Player**](https://echoline.ming27.com/srt-player) | Pair local audio directly with `.srt` subtitles for podcast shadowing and blind listening |
 | [**Free Online VTT Audio Player**](https://echoline.ming27.com/vtt-player) | Play local MP3/M4A audio with synced WebVTT (`.vtt`) captions & multi-subtitle track switching |
 | [**Free Online VTT Editor**](https://echoline.ming27.com/vtt-editor) | Edit WebVTT (`.vtt`) cue text and `HH:MM:SS.mmm` timestamps locally while listening |
-| [**Offline Audio to SRT Generator**](https://echoline.ming27.com/audio-to-srt) | Convert local MP3/M4A/WAV podcasts to `.srt` subtitles offline with Whisper AI (zero upload) |
-| [**Offline Audio to LRC Generator**](https://echoline.ming27.com/audio-to-lrc) | Generate synced `[mm:ss.xxx]` `.lrc` lyrics and transcripts from local audio offline |
+| [**Offline Audio to SRT Generator (TinyASR / Whisper)**](https://echoline.ming27.com/audio-to-srt) | Convert local MP3/M4A/WAV podcasts to `.srt` subtitles offline with TinyASR WASM or Whisper AI (zero upload) |
+| [**Offline Audio to LRC Generator (TinyASR / Whisper)**](https://echoline.ming27.com/audio-to-lrc) | Generate synced `[mm:ss.xxx]` `.lrc` lyrics and transcripts from local audio offline |
 | [**LRC to SRT Converter Online**](https://echoline.ming27.com/lrc-to-srt) | Instant browser-local `.lrc` → `.srt` conversion with millisecond timing shift (zero upload) |
 | [**SRT to LRC Converter Online**](https://echoline.ming27.com/srt-to-lrc) | Instant browser-local `.srt` → `[mm:ss.xx]` `.lrc` conversion for music & language players |
 | [**Bilingual Subtitle Translator**](https://echoline.ming27.com/subtitle-translator) | Interactive SRT & LRC translation with tap-to-lookup vocabulary and bilingual playback |
@@ -87,11 +87,12 @@ Then open **http://localhost:3000** in your browser.
 - **Live Subtitle & Timestamp Editor**:
   - Edit subtitle text inline and re-sync drifted LRC/SRT/VTT timestamps while listening.
   - Export updated subtitles as `.lrc`, `.srt`, `.vtt`, or clean plain text `.txt`.
-- **Click-to-Translate & Pronunciation Popover**:
-  - Select any word or phrase inside subtitles to translate into your browser's language with studio audio pronunciation and local disk + browser caching (runs directly via your own local Next.js server—zero dependency on EchoLine's cloud).
-- **AI Subtitle Generation (Browser Offline Whisper + Compatible AI APIs)**:
-  - **Built-in Lightweight Offline Whisper**: Run quantized `Whisper Tiny (~40 MB)` or `Whisper Base (~75 MB)` directly in your browser via WebGPU / WebAssembly (cached locally in browser storage; supports Hugging Face & HF-Mirror).
-  - **Compatible AI Transcription APIs**: Connect **OpenAI Whisper**, **Groq (`whisper-large-v3-turbo`)**, **SiliconFlow**, local **`faster-whisper-server` / Speaches**, or local **`whisper.cpp` server** via UI settings or `.env.local`.
+- **Offline AI Subtitle Generation (Dual Engine: TinyASR WASM + Whisper) & Forced Alignment**:
+  - **TinyASR (WebAssembly, ~30 MB per language)**: Ultra-lightweight, fast offline ASR running 100% in your browser via WebAssembly with CacheStorage caching, automatic language detection, and **real-time line-by-line / typewriter streaming** right inside the subtitle view.
+  - **Whisper Base (WebGPU / WebAssembly)**: Built-in quantized Whisper model cached locally in browser storage for side-by-side comparison and broad multilingual coverage.
+  - **Text Calibration / Forced Alignment**: Keep your existing transcript text and re-calibrate its timestamps against the audio offline.
+- **Full-Subtitle Bilingual Translation & Word Lookup**:
+  - Translate an entire `.lrc` / `.srt` / `.vtt` track into translated-only or bilingual subtitles, or select any word/phrase for instant lookup & audio pronunciation with local disk + browser caching.
 - **Responsive Desktop & Mobile UI**: Full studio layout on desktop, distraction-free player on mobile screens, with English & Simplified Chinese UI toggle.
 
 ---

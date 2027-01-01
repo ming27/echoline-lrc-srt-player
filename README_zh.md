@@ -1,4 +1,4 @@
-# EchoLine Web（回声笺网页版）— 开源本地 LRC / SRT 字幕音频播放器
+# EchoLine Web（回声笺网页版）— 开源本地 LRC / SRT / VTT 字幕播放器（内置离线 TinyASR & Whisper）
 
 [![License: Personal Non-Commercial](https://img.shields.io/badge/License-Personal%20Non--Commercial-red.svg)](./LICENSE)
 [![Node.js 24 LTS](https://img.shields.io/badge/Node.js-24%20LTS-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -6,12 +6,12 @@
 
 [English](./README.md) | 简体中文
 
-**EchoLine Web** 是一款开源的 **100% 浏览器本地运行 LRC / SRT 字幕音频播放器** 与外语影子跟读工作台（基于 Next.js & React）。音频与字幕文件全程留在本地浏览器，不上传服务器，支持一条命令一键部署到自己的电脑本地运行。
+**EchoLine Web** 是一款开源的 **100% 浏览器本地运行 LRC / SRT / VTT 字幕音频播放器** 与离线语音转字幕工作台，内置 **TinyASR（WebAssembly）** 与 **Whisper** 双离线引擎。音频与字幕全程留在本地浏览器、不上传服务器，支持浏览器内逐行逐字实时生成字幕、文本时间轴校验对齐与整份双语翻译，也支持一条命令一键部署到本机运行。
 
-- **免费在线网页版 (中文)**: https://echoline.ming27.com/web-player
-- **Free Web Player (EN)**: https://echoline.ming27.com/en/web-player
+- **免费在线体验 & TinyASR 浏览器离线转字幕 (中文)**: https://echoline.ming27.com/web-player
+- **Free Web Player & TinyASR Demo (EN)**: https://echoline.ming27.com/en/web-player
 - **官方网站**: https://echoline.ming27.com/
-- **原生客户端（内置离线 Whisper AI 生成字幕）**: [App Store（iOS / macOS）](https://apps.apple.com/cn/app/id6829430618) · [Google Play（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
+- **原生客户端（内置离线 AI 生成字幕）**: [App Store（iOS / macOS）](https://apps.apple.com/cn/app/id6829430618) · [Google Play（Android）](https://play.google.com/store/apps/details?id=com.ming27.echoline)
 
 ### 演示视频
 
@@ -29,8 +29,8 @@ https://github.com/user-attachments/assets/aed9e955-8bc5-4149-a4c5-12a6eaf7fad7
 | [**在线 SRT 音频播放器 (Online SRT Player)**](https://echoline.ming27.com/srt-player) | 无需转视频，直接给本地播客/音频挂载 `.srt` 字幕进行盲听与影子跟读 |
 | [**在线 VTT 音频播放器 (Online VTT Player)**](https://echoline.ming27.com/vtt-player) | 本地音频挂载 WebVTT (`.vtt`) 字幕同步播放，支持多字幕轨道一键切换 |
 | [**在线 VTT 编辑器 (Online VTT Editor)**](https://echoline.ming27.com/vtt-editor) | 边听边改 WebVTT (`.vtt`) 字幕文案与 `HH:MM:SS.mmm` 时间轴 |
-| [**离线音频转 SRT (Audio to SRT)**](https://echoline.ming27.com/audio-to-srt) | 本地离线 Whisper AI 将 MP3/M4A 播客直接转为标准 `.srt` 字幕（不上传文件） |
-| [**离线音频转 LRC (Audio to LRC)**](https://echoline.ming27.com/audio-to-lrc) | 本地离线将音频生成同步 `[mm:ss.xxx]` `.lrc` 歌词与精听字幕 |
+| [**离线音频转 SRT（TinyASR / Whisper）**](https://echoline.ming27.com/audio-to-srt) | 本地离线 TinyASR WASM / Whisper AI 将 MP3/M4A 播客直接转为标准 `.srt` 字幕（不上传文件） |
+| [**离线音频转 LRC（TinyASR / Whisper）**](https://echoline.ming27.com/audio-to-lrc) | 本地离线将音频生成同步 `[mm:ss.xxx]` `.lrc` 歌词与精听字幕 |
 | [**LRC 转 SRT 在线转换器 (LRC to SRT)**](https://echoline.ming27.com/lrc-to-srt) | 纯浏览器本地 `.lrc` 转 `.srt`，支持毫秒偏移调整，文件不上传服务器 |
 | [**SRT 转 LRC 在线转换器 (SRT to LRC)**](https://echoline.ming27.com/srt-to-lrc) | 将影视/播客 `.srt` 字幕秒转为音乐播放器与精听 App 兼容的 `.lrc` |
 | [**在线双语字幕翻译 (Subtitle Translator)**](https://echoline.ming27.com/subtitle-translator) | 支持 SRT / LRC 字幕划词查词、发音与双语对照精听 |
@@ -87,11 +87,12 @@ git clone https://github.com/ming27/echoline-lrc-srt-player.git && cd echoline-l
 - **在线字幕编辑与时间戳打点导出**：
   - 边听边改字幕文案与时间轴，支持 LRC 实时打点与 SRT / VTT 起止时间校准；
   - 一键导出 `.lrc`、`.srt`、`.vtt` 或纯文本 `.txt`。
-- **字幕划词翻译与真人发音（完全独立运行）**：
-  - 选中字幕中的单词或短语自动翻译为浏览器语言，支持真人读音及本地磁盘 + 浏览器持久化缓存（完全通过你本机的 Next.js 进程直连公开词典/发音接口，无需依赖任何第三方中转服务器）。
-- **AI 生成同步字幕（浏览器离线轻量 Whisper + 兼容 AI 接口）**：
-  - **浏览器离线轻量 Whisper**：内置 `Whisper Tiny (~40 MB)` 与 `Whisper Base (~75 MB)`，基于 WebGPU / WebAssembly 直接在浏览器本地推理并缓存模型，支持切换 Hugging Face 与 HF-Mirror（中国大陆镜像），断网可用。
-  - **兼容外部与本地 AI 接口**：内置一键预设，支持 **OpenAI Whisper**、**Groq（`whisper-large-v3-turbo`）**、**硅基流动 SiliconFlow**、本地 **`faster-whisper` / Speaches** 及本地 **`whisper.cpp server`**，可在弹窗内或 `.env.local` 自由配置。
+- **浏览器离线 AI 生成字幕（TinyASR WASM + Whisper 双引擎）与文本校验对齐**：
+  - **TinyASR（WebAssembly，单语种仅约 30 MB）**：超轻量高速离线语音识别引擎，100% 运行在本地浏览器并支持 CacheStorage 缓存、自动语言检测，以及在播放界面中**逐行逐字流式实时显示字幕**。
+  - **Whisper Base（WebGPU / WebAssembly）**：内置量化 Whisper 模型并本地缓存，方便与 TinyASR 对比识别效果并覆盖更多语种。
+  - **文本校验对齐**：保留已有字幕原文，使用本地离线模型重新校准每句时间戳。
+- **整份字幕双语翻译与划词查词发音**：
+  - 支持一键将整份 `.lrc` / `.srt` / `.vtt` 字幕翻译为译文或双语字幕，也支持选中任意单词/短语即时查词与真人读音（带本地磁盘 + 浏览器持久化缓存）。
 - **桌面 / 移动端自适应**：桌面端带完整功能展示，手机浏览器打开自动进入纯净全屏播放器，支持中英文一键切换。
 
 ---
